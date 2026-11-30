@@ -30,7 +30,7 @@ Green totals meet the planning goal / soft constraint. Yellow totals miss that g
 
 ## Patient sessions and attachments
 
-Use **File → Save session** to save imports, structure and point matches, edited values and dates, comparison plans, current fraction, and attachments together. **File → Open session** resumes the saved case; choose the current fraction again before continuing. Original import files are embedded, so a session can be reloaded on another computer without finding each TXT or DICOM again.
+Use **File → Save session** to save imports, structure and point matches, edited values and dates, comparison plans, current fraction, and attachments together. **File → Open session** resumes the saved case; choose the current fraction again before continuing. Imported DVH text and parsed DICOM point/date information are embedded, so a session can be reloaded on another computer without finding each TXT or DICOM again.
 
 On Windows the shared patient-folder default is `D:\OTP_DATA\Physics BT\Patient Treatment\`. **File → Shared patient folder** lets you select a different location, remembered on that workstation. On macOS, select the mounted shared folder. Saves go into a patient-ID subfolder, using a patient-specific `.session.json` filename. An unavailable share is reported instead of silently saving elsewhere. Administrators can override the folder with `EMBRACE_PATIENT_FOLDER`.
 
