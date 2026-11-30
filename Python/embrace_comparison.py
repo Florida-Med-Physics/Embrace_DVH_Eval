@@ -94,9 +94,11 @@ class ComparisonTab(tk.Frame):
             for grid in (self.grid_frame,self.head_grid):
                 for col,width in enumerate(widths):
                     grid.columnconfigure(col,minsize=width,weight=0)
+            for col,label in enumerate(self.headings):
+                label.configure(wraplength=max(30,widths[col]-12),justify='center' if col else 'left')
         self.canvas.bind('<Configure>',resize)
         self.grid_frame.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
-        for col,text in enumerate(['Structure / dose parameter','Plan 1','Plan 2','Plan 3','Plan 4','Goal / soft constraint','Tolerance / hard constraint']):
+        for col,text in enumerate(['Structure / dose parameter','Plan 1','Plan 2','Plan 3','Plan 4','Goal / soft\nconstraint','Tolerance / hard\nconstraint']):
             self.headings.append(self.cell(self.head_grid,0,col,text,HEADER,True))
         row=0
         for title,key,metrics in self.app.course.structures:
@@ -177,7 +179,7 @@ class ComparisonTab(tk.Frame):
         self.patient.configure(text=f'Patient: {identity.patient or "—"} | ID: {identity.patient_id or "—"}')
         for slot,parsed in enumerate(self.model.plans):
             self.names[slot].configure(text=self.model.files[slot] if parsed else 'No DVH loaded')
-            self.headings[slot+1].configure(text=f'Plan {slot+1}: {self.model.files[slot]}' if parsed else f'Plan {slot+1}',wraplength=130)
+            self.headings[slot+1].configure(text=f'Plan {slot+1}: {self.model.files[slot]}' if parsed else f'Plan {slot+1}',wraplength=max(30,self.headings[slot+1].winfo_width()-12))
             scenario=self.model.scenario(slot,c)
             for _,key,metrics in self.app.course.structures:
                 for metric in metrics:
@@ -218,7 +220,7 @@ class ComparisonTab(tk.Frame):
         if not self.commit_prescription() or not self.app.commit_inputs():
             return
         from embrace_pdf import export_comparison_pdf
-        path=filedialog.asksaveasfilename(title='Export plan comparison',initialfile=('PORTEC4' if self.app.course.mode=='Cylinder' else 'EMBRACE2')+'_Plan_Comparison.pdf',defaultextension='.pdf',filetypes=[('PDF report','*.pdf')])
+        path=filedialog.asksaveasfilename(parent=self,title='Export plan comparison',initialfile=('PORTEC4' if self.app.course.mode=='Cylinder' else 'EMBRACE2')+'_Plan_Comparison.pdf',defaultextension='.pdf',filetypes=[('PDF report','*.pdf')])
         if path:
             try:
                 export_comparison_pdf(self.model,self.settings(),path)
