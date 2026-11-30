@@ -75,6 +75,36 @@ class PointTests(unittest.TestCase):
         for name in ('Vag','Vaginal point','Vagina point','P1','P2','Vag_L_R','Vag left right'):
             self.assertIsNone(suggest_point(name,'VagPoints'))
 
+    def test_common_short_and_plain_point_names(self):
+        cases={
+            'vaginal_left':('VL','V_L','V-L','V Lt','VLT','VLeft','Point VL','Vag_L','Vag_Lt'),
+            'vaginal_right':('VR','V_R','V-R','V Rt','VRT','VRight','Point VR','Vag_R','Vag_Rt'),
+            'rectovaginal':('Rectal','RECTAL','Rectum','Rectal point'),
+            'bladder_point':('Bladder','BLADDER','Bladder point'),
+            'point_a_left':('A Lt','Point A LT'),
+            'point_a_right':('A Rt','Point A RT'),
+        }
+        for target,names in cases.items():
+            for name in names:
+                for suffix in ('',' Fx2','_Fraction_3'):
+                    with self.subTest(name=name+suffix):
+                        self.assertEqual(suggest_point(name+suffix),target)
+        for name in ('V','Vag','VLR','VL_R','V left right','Rectal2','Rectal dose','P1','L'):
+            with self.subTest(ambiguous=name):self.assertIsNone(suggest_point(name))
+
+    def test_short_names_populate_imported_and_carried_doses(self):
+        from embrace_dicom import read_fraction_dicoms
+        for name,target in (('VL','vaginal_left'),('VR','vaginal_right'),('Rectal','rectovaginal')):
+            with self.subTest(name=name),tempfile.TemporaryDirectory() as folder:
+                root=Path(folder);rd,_=self.fixture(root)
+                rd.StructureSetROISequence[0].ROIName=name
+                rd.save_as(root/'rd.dcm',enforce_file_format=True)
+                result=read_fraction_dicoms([root/'rd.dcm'],'QA')
+                self.assertEqual(result['points'][0]['target'],target)
+                course=Course();course.set_points(0,result['points'],result['date'])
+                for fx in range(course.count):
+                    self.assertEqual(course.point_doses[fx][target],4.924310)
+
     def write(self,path,modality,uid):
         meta=FileMetaDataset();meta.TransferSyntaxUID=ExplicitVRLittleEndian
         meta.MediaStorageSOPClassUID=RTDoseStorage if modality=='RTDOSE' else RTPlanStorage

@@ -24,8 +24,8 @@ def suggest_point(name, group=''):
     aliases={
         'point_a_left':['al','aleft','pointal','pointaleft','leftpointa','lefta'],
         'point_a_right':['ar','aright','pointar','pointaright','rightpointa','righta'],
-        'bladder_point':['bladderpoint','bladderreferencepoint','icrubladder'],
-        'rectovaginal':['rectovaginal','rectovaginalpoint','rectovaginalreferencepoint','rvpoint','rectalpoint','rectumpoint','rectalreferencepoint'],
+        'bladder_point':['bladder','bladderpoint','bladderreferencepoint','icrubladder'],
+        'rectovaginal':['rectal','rectum','rectovaginal','rectovaginalpoint','rectovaginalreferencepoint','rvpoint','rectalpoint','rectumpoint','rectalreferencepoint'],
         'vaginal_left':['vagina5mmleft','vaginal5mmleft','5mmleft','vaginalpointleft','vaginalleft','vaginalpointl','vaginall'],
         'vaginal_right':['vagina5mmright','vaginal5mmright','5mmright','vaginalpointright','vaginalright','vaginalpointr','vaginalr'],
     }
@@ -34,8 +34,10 @@ def suggest_point(name, group=''):
     for side,shorts in (('left',('l','lt','left')),('right',('r','rt','right'))):
         aliases['vaginal_'+side].extend(
             stem+point+short
-            for stem in ('vag','vagina','vaginal')
+            for stem in ('v','vag','vagina','vaginal')
             for point in ('','point') for short in shorts)
+        aliases['point_a_'+side].extend(stem+short for stem in ('a','pointa') for short in shorts)
+        aliases['vaginal_'+side].extend('pointv'+short for short in shorts)
     group_name=norm(group)
     if group_name in ('vagpoints','vagpoint','vaginalpoints','vaginalpoint','vaginapoints','vaginapoint'):
         if n in ('l','lt','left'):return 'vaginal_left'
