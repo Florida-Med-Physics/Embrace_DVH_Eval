@@ -26,10 +26,8 @@ class ReportSelectionTests(unittest.TestCase):
         data=io.BytesIO();Image.new('RGB',(100,100)).save(data,format='PNG')
         c.screenshots[1]=data.getvalue()
         text=' '.join(getattr(item,'text','') for item in appendix(c,1))
-        self.assertIn('ONCENTRA / ISODOSE - FRACTION 2',text)
         self.assertIn('RELATIVE DVH - FRACTION 2',text)
         self.assertNotIn('FRACTION 1',text)
-        self.assertLess(text.index('ONCENTRA'),text.index('RELATIVE DVH'))
         with self.assertRaises(ValueError):appendix(c,5)
 
     def test_multiple_images_stay_in_fraction_and_precede_dvh(self):
@@ -40,10 +38,9 @@ class ReportSelectionTests(unittest.TestCase):
         self.assertEqual(len(c.screenshot_images(1)),2)
         self.assertEqual(c.screenshot_images(0),[])
         text=' '.join(getattr(item,'text','') for item in appendix(c,1))
-        self.assertIn('IMAGE 1 OF 2',text)
-        self.assertIn('IMAGE 2 OF 2',text)
-        self.assertLess(text.index('IMAGE 1 OF 2'),text.index('IMAGE 2 OF 2'))
-        self.assertLess(text.index('IMAGE 2 OF 2'),text.index('RELATIVE DVH'))
+        self.assertEqual([a['name'] for a in c.all_attachments(1)],['Screenshot 1.png','Screenshot 2.png'])
+        self.assertEqual(c.all_attachments(0),[])
+        self.assertIn('RELATIVE DVH - FRACTION 2',text)
         c.set_count(4)
         c.screenshots[3]=[data.getvalue()]
         c.set_count(3)

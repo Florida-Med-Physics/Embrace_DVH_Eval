@@ -5,6 +5,7 @@ from tkinter import ttk, filedialog, messagebox
 from embrace_core import PlanComparison, STRUCTURES, fmt, status, positive_dose
 
 from embrace_import import import_with_volumes
+from embrace_brand import brand_label
 from embrace_theme import BG, SURFACE, ALT, HEADER, INK, MUTED, BLUE, INPUT_INK, COLORS, FONT, TITLE_FONT
 
 
@@ -23,7 +24,7 @@ class ComparisonTab(tk.Frame):
         self.cylinder=app.course.mode=='Cylinder'
         top=tk.Frame(self,bg=FRAME)
         top.pack(fill='x',padx=12,pady=(12,10))
-        tk.Label(top,text=app.course.title+'  Plan Comparison',bg=FRAME,fg='white',font=(TITLE_FONT,18,'bold')).pack(side='left')
+        brand_label(top).pack(side='right',padx=(12,0))
         self.patient=tk.Label(top,bg=FRAME,fg='white',font=(FONT,10))
         self.patient.pack(side='right')
         control=tk.Frame(self,bg=BG,padx=8,pady=6)
@@ -53,6 +54,7 @@ class ComparisonTab(tk.Frame):
         cards=tk.Frame(self,bg=FRAME)
         cards.pack(fill='x',padx=12,pady=4)
         self.names=[]
+        self.match_buttons=[]
         for slot in range(4):
             frame=tk.Frame(cards,bg='white',padx=6,pady=5,highlightthickness=1,highlightbackground='#d8dde2')
             frame.grid(row=0,column=slot,sticky='nsew',padx=(0,5))
@@ -64,6 +66,8 @@ class ComparisonTab(tk.Frame):
             name=tk.Label(frame,text='No DVH loaded',bg='white',fg=INK,font=(FONT,10),justify='left',anchor='w',wraplength=235,height=3)
             name.pack(fill='x')
             self.names.append(name)
+            review=ttk.Button(frame,text="Review structure matches",command=lambda i=slot:app.review_structure_matches(i,comparison=True))
+            self.match_buttons.append(review)
         frame=tk.Frame(self,bg=FRAME)
         frame.pack(fill='both',expand=True,padx=12,pady=4)
         tk.Label(frame,text='PLAN DOSE / EQD2',bg=FRAME,fg='white',font=(FONT,12,'bold'),anchor='w').pack(fill='x',pady=(3,3))
@@ -161,12 +165,16 @@ class ComparisonTab(tk.Frame):
         return course
 
     def refresh(self):
+        for slot,button in enumerate(self.match_buttons):
+            if self.model.plans[slot]:button.pack(fill="x",pady=(3,0))
+            else:button.pack_forget()
         c=self.settings()
         summary=f'Total BT: {fmt(c.prescription_gy*c.count)} Gy | BT EQD2₁₀: {fmt(c.prescription_eqd2())} Gy'
         if c.mode!='Cylinder':summary+=f' | EBRT: {fmt(c.dose_per_fx)} Gy × {c.prior_fractions} Fx'
         self.summary.configure(text=summary)
         first=next((p for p in self.model.plans if p),None)
-        self.patient.configure(text=f'Patient: {first.patient or "—"} | ID: {first.patient_id or "—"}' if first else '')
+        identity=first or self.app.course
+        self.patient.configure(text=f'Patient: {identity.patient or "—"} | ID: {identity.patient_id or "—"}')
         for slot,parsed in enumerate(self.model.plans):
             self.names[slot].configure(text=self.model.files[slot] if parsed else 'No DVH loaded')
             self.headings[slot+1].configure(text=f'Plan {slot+1}: {self.model.files[slot]}' if parsed else f'Plan {slot+1}',wraplength=130)
@@ -193,18 +201,18 @@ class ComparisonTab(tk.Frame):
             parsed=import_with_volumes(self,lambda volumes:self.model.load(slot,path,self.settings(),volumes))
             if parsed is None:
                 return
-            self.refresh()
+            self.refresh();self.app.refresh()
         except (ValueError,OSError) as error:
             messagebox.showerror('Plan comparison import',str(error),parent=self)
 
     def clear(self,slot):
         self.model.clear(slot)
-        self.refresh()
+        self.app.refresh()
 
     def clear_all(self):
         if messagebox.askyesno('Clear comparison','Clear all four comparison plans?',default='no',parent=self):
             self.model=PlanComparison()
-            self.refresh()
+            self.app.refresh()
 
     def export_report(self):
         if not self.commit_prescription() or not self.app.commit_inputs():

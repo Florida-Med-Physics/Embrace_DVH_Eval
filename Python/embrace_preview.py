@@ -6,6 +6,7 @@ from tkinter import ttk
 from PIL import ImageTk
 import pypdfium2 as pdfium
 from embrace_pdf import export_pdf
+from embrace_brand import brand_label
 from embrace_theme import BG, INK, FONT, TITLE_FONT
 
 FRAME='#202326'
@@ -21,10 +22,14 @@ class PDFPreviewTab(tk.Frame):
         self.photos=[]
         self.page_offsets=[]
         self.resize_job=None
-        tk.Label(self,text='PDF PREVIEW',bg=FRAME,fg='white',font=(TITLE_FONT,18,'bold'),anchor='w').pack(fill='x',padx=12,pady=(12,10))
+        top=tk.Frame(self,bg=FRAME);top.pack(fill='x',padx=12,pady=(10,6))
+        brand_label(top).pack(side='right',padx=(12,0))
+        self.patient=tk.Label(top,bg=FRAME,fg='white',font=(FONT,10),anchor='e')
+        self.patient.pack(side='right')
         bar=tk.Frame(self,bg=BG,padx=8,pady=5);bar.pack(fill='x',padx=12,pady=(0,6))
         self.snip_button=ttk.Button(bar,text='Snip Screen',style='Primary.TButton',command=lambda:app.add_screenshot(True))
         self.snip_button.pack(side='left')
+        ttk.Button(bar,text='Manage Attachments',command=app.manage_attachments).pack(side='left',padx=8)
         ttk.Label(bar,textvariable=app.image_fx).pack(side='left',padx=10)
         ttk.Button(bar,text='Export PDF',command=app.export_report).pack(side='right')
         self.status=tk.StringVar(value='Load a fraction TXT to preview its report.')
@@ -52,9 +57,10 @@ class PDFPreviewTab(tk.Frame):
             self.clear();self.status.set('Correct the invalid worksheet entry to preview the report.');return
         self.clear()
         course=self.app.course
-        fraction=int(self.app.image_fx.get().split()[-1])-1
+        fraction=course.current_fraction
+        if fraction is None:self.status.set('Choose the current fraction to preview its report.');return
         worksheet=False
-        if not any(v is not None for values in course.values[:course.count] for v in values.values()):
+        if not any(v is not None for values in course.values[:course.count]+course.point_doses[:course.count] for v in values.values()):
             self.status.set('Load a fraction TXT or enter worksheet doses to preview the PDF.');return
         try:
             with tempfile.TemporaryDirectory(prefix='embrace-preview-') as folder:
@@ -63,8 +69,8 @@ class PDFPreviewTab(tk.Frame):
                 self.document=pdfium.PdfDocument(path.read_bytes())
             absent=[]
             if not worksheet:
-                if not course.screenshots[fraction]:absent.append('screenshot')
-                if not course.dvhs[fraction] or not course.dvhs[fraction].curves:absent.append('DVH curves')
+                if not course.all_attachments(fraction):absent.append('attachments')
+                if not course.effective_dvh(fraction) or not course.effective_dvh(fraction).curves:absent.append('DVH curves')
             detail='Course worksheet' if worksheet else f'Fx {fraction+1} report and course worksheet'
             self.status.set(f'{detail} · {len(self.document)} page'+('s' if len(self.document)!=1 else '')+(' · Missing: '+', '.join(absent) if absent else ''))
             self.render_page()

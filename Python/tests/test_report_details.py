@@ -28,7 +28,7 @@ class ReportDetailsTests(unittest.TestCase):
             c.modalities[3]='CT';c.screenshots[3]=b'image';c.dvhs[3]=c.dvhs[0]
             c.set_count(3)
             self.assertEqual(c.modalities[3],'MRI + CT');self.assertIsNone(c.screenshots[3]);self.assertIsNone(c.dvhs[3])
-            c.screenshots[0]=b'image';c.load(0,path);self.assertIsNone(c.screenshots[0])
+            c.screenshots[0]=b'image';c.load(0,path);self.assertEqual(c.screenshots[0],b'image')
 
     def test_editable_fraction_dates(self):
         from unittest.mock import patch

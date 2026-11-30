@@ -199,7 +199,7 @@ class PointTests(unittest.TestCase):
                 self.assertEqual(course.point_doses[0]['point_a_left'],4.924310)
                 self.assertEqual(course.ct_dates[0],'2026-08-31')
                 course.load(0,'replacement.txt')
-                self.assertEqual(course.point_doses[0],{})
+                self.assertEqual(course.point_doses[0]['point_a_left'],4.924310)
 
     def test_rp_name_and_date_are_from_plan(self):
         from embrace_dicom import read_fraction_dicoms

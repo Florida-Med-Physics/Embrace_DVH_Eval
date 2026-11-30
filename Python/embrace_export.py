@@ -93,7 +93,7 @@ def export_cylinder_workbook(course, output):
     """Standalone BT-only worksheet; the EMBRACE template stays untouched."""
     from embrace_core import eqd2
     output=Path(output)
-    if not any(course.values[:course.count]): raise ValueError('No fraction values to export.')
+    if not any(course.values[:course.count]+course.point_doses[:course.count]): raise ValueError('No fraction values to export.')
     n=course.count
     rows=[['PORTEC-4 EQD2'],['Patient',course.patient,'ID',course.patient_id],
           ['Prescription [Gy / Fx]',course.prescription_gy,'Fractions',n],
@@ -110,6 +110,14 @@ def export_cylinder_workbook(course, output):
                 rows.append([metric.label.replace('[Gy]',f'EQD2{metric.ab} [Gy]')]+[
                     eqd2(course.values[i][k],metric.ab) if course.values[i].get(k) is not None else None
                     for i in range(n)]+[course.total(k)])
+    from embrace_points import POINTS
+    rows.append(['REFERENCE POINTS']);headers.add(len(rows))
+    rows.append(['Point source date (RD)']+course.point_source_dates[:n])
+    for key,label,_,ab in POINTS:
+        values=[course.point_doses[i].get(key) for i in range(n)]
+        rows.append([label+' [Gy]']+values);input_rows.add(len(rows))
+        biological=[eqd2(value,ab) if value is not None else None for value in values]
+        rows.append([f'EQD2{ab} [Gy]']+biological+[sum(v for v in biological if v is not None) if any(v is not None for v in biological) else None])
     data=[]
     for r,row in enumerate(rows,1):
         cells=[]

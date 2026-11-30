@@ -16,17 +16,31 @@ A Python desktop port of `EMBRACE2_EQD2_Excel_Autogenerator (19).m` supplied Sep
 - **Windows:** double-click `Python/Launch_EMBRACE.bat`.
 - **Terminal:** `python3 Python/EMBRACE2_EQD2_Excel_Autogenerator.py`.
 
-Requires Python 3.9+ with working Tkinter. For source-code execution, install PDF support with `python3 -m pip install -r Python/requirements.txt`. Packaged applications include all dependencies. MATLAB and Excel are not required to run the dashboard. Excel is needed to recalculate the exported template formulas. The macOS system Python/Tk on the development machine crashes during window creation; the launcher avoids that installation when the bundled runtime is available.
+Requires Python 3.10+ with working Tkinter. For source-code execution, install PDF support with `python3 -m pip install -r Python/requirements.txt`. Packaged applications include all dependencies. MATLAB and Excel are not required to run the dashboard. Excel is needed to recalculate the exported template formulas. The macOS system Python/Tk on the development machine crashes during window creation; the launcher avoids that installation when the bundled runtime is available.
 
 ## Workflow
 
-1. Set the adjacent prescription dose and fraction controls (default: 7 Gy × 4 Fx; 3–5 fractions supported).
+1. Choose the current fraction when the app starts or a session is reopened. Set the adjacent prescription dose and fraction controls (default: 7 Gy × 4 Fx; 3–5 fractions supported).
 2. Load each fraction's cumulative DVH TXT using its Load button. The button determines the fraction; ROI suffixes do not select it.
 3. Each import fills that fraction and later fractions not explicitly loaded. Explicit later imports are protected. Manual edits affect only the edited cell and do not protect the fraction from subsequent carry-forward.
 4. Edit blue physical-dose cells and prior RT values. Structure names are neutral and volumes are read-only. Press Enter or leave the cell to calculate. Prior RT defaults to 1.8 Gy × 25 fractions.
 5. Export the current course. The app finds `EQD2_with_tolerances_090126.xlsx` beside the script or in `Matlab`, or prompts for a template. It updates every sheet whose name contains `FX1-4`.
 
 Green totals meet the planning goal / soft constraint. Yellow totals miss that goal but meet the tolerance / hard constraint. Red totals fail the tolerance. Blank constraints have no color. Comparisons retain MATLAB's strict `<` and `>` operators and inclusive `90–95` range.
+
+## Patient sessions and attachments
+
+Use **File → Save session** to save imports, structure and point matches, edited values and dates, comparison plans, current fraction, and attachments together. **File → Open session** resumes the saved case; choose the current fraction again before continuing. Original import files are embedded, so a session can be reloaded on another computer without finding each TXT or DICOM again.
+
+On Windows the shared patient-folder default is `D:\OTP_DATA\Physics BT\Patient Treatment\`. **File → Shared patient folder** lets you select a different location, remembered on that workstation. On macOS, select the mounted shared folder. Saves go into a patient-ID subfolder, using a patient-specific `.session.json` filename. An unavailable share is reported instead of silently saving elsewhere. Administrators can override the folder with `EMBRACE_PATIENT_FOLDER`.
+
+**Manage Attachments** is available on the Course Dashboard and PDF Preview. Add, reorder, preview, or remove PDFs, images, and Word documents for the selected fraction. Attachments appear before the DVH and worksheet in the report; worksheet-only export remains separate. Word conversion uses a locally installed Microsoft Word or LibreOffice; sessions retain both the original Word file and its converted PDF. PDF/image attachments need no additional software. Screenshots can still be captured directly with **Snip Screen**.
+
+Structure-match changes update the worksheet, carried DVH curves, and subsequent PDF previews. Plan Comparison also has a structure-match review for each imported plan. Imported point doses carry forward to later fractions without their own points, and replacing a DVH preserves points, DICOM dates, and attachments. Cylinder mode includes reference points in its worksheet and exports.
+
+When RP or RD dates differ from the imported DVH source date, the app asks for confirmation and keeps a visible warning. This comparison uses source dates, including carried DVHs, rather than the editable treatment date. Existing patient and RP/RD identity checks remain enforced.
+
+The worksheet divider previews its new position during dragging and resizes on release. It cannot hide the top controls. Horizontal window resizing has no application-defined maximum.
 
 ## Calculation parity
 

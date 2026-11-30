@@ -110,7 +110,8 @@ def read_fraction_dicoms(paths, patient_id):
     frames={str(ds.FrameOfReferenceUID) for items in files.values() for _,ds in items if getattr(ds,'FrameOfReferenceUID',None)}
     if len(frames)>1:raise ValueError('The selected DICOM files have different frames of reference. Select files from the same plan / CT.')
     result={'ct_date':None,'points':None,'date':'','warnings':[],'patient_id':patient_id}
-    result['rp_name']=None;result['rp_date']=''
+    result['patient']=next((str(ds.PatientName).replace('^',' ').strip() for batch in files.values() for _,ds in batch if getattr(ds,'PatientName','')), '')
+    result['rp_name']=None;result['rp_date']='';result['rd_date']=''
     if files['RTPLAN']:
         rp_path,rp=files['RTPLAN'][0]
         result['rp_name']=str(getattr(rp,'RTPlanLabel','')).strip() or str(getattr(rp,'RTPlanName','')).strip() or Path(rp_path).name
@@ -131,6 +132,7 @@ def read_fraction_dicoms(paths, patient_id):
         result['ct_date']=dates.pop()
     if files['RTDOSE']:
         rd_path,rd=files['RTDOSE'][0]
+        result['rd_date']=_date(rd)
         rp_path=files['RTPLAN'][0][0] if files['RTPLAN'] else None
         if rp_path:
             rp=files['RTPLAN'][0][1]

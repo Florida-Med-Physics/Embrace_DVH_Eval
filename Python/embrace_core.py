@@ -279,6 +279,12 @@ def parse_dvh(path, prescription_gy=None, volumes_cc=None, mode="GYN", structure
                file_creation_date(path) if source_date is None else source_date,text,resolved,known_volumes)
 
 
+def identity_equal(label, first, second):
+    if label=='Patient':
+        return re.sub(r'[^\w]+',' ',first.casefold()).strip()==re.sub(r'[^\w]+',' ',second.casefold()).strip()
+    return first.casefold()==second.casefold()
+
+
 @dataclass
 class Course:
     count: int = 4
@@ -294,6 +300,11 @@ class Course:
     explicit: list = field(default_factory=lambda: [False]*5)
     modalities: list = field(default_factory=lambda: ['MRI + CT']*5)
     dvhs: list = field(default_factory=lambda: [None]*5)
+    current_fraction: int | None = None
+    attachments: list = field(default_factory=lambda: [[] for _ in range(5)])
+    dvh_sources: list = field(default_factory=lambda: [None]*5)
+    rd_dates: list = field(default_factory=lambda: ['']*5)
+    date_acknowledgments: list = field(default_factory=lambda: ['']*5)
     screenshots: list = field(default_factory=lambda: [None]*5)
     fx_dates: list = field(default_factory=lambda: ['']*5)
     fx_date_edited: list = field(default_factory=lambda: [False]*5)
@@ -314,7 +325,7 @@ class Course:
         parsed=parse_dvh(None,self.prescription_gy,{**old.volumes_cc,**(volumes_cc or {})},self.mode,
                          structure_matches=matches,source_text=old.source_text,source_date=old.source_date)
         for dest in range(fx,self.count):
-            if dest==fx or not self.explicit[dest]:
+            if dest==fx or self.dvh_sources[dest]==fx:
                 for key in old.metrics:
                     self.values[dest].pop(key,None)
                     self.relative_doses[dest].pop(key,None)
@@ -322,6 +333,34 @@ class Course:
                 self.relative_doses[dest].update(parsed.relative_doses)
         self.dvhs[fx]=parsed
         return parsed
+
+    def effective_dvh(self, fx):
+        """Resolve the imported curves for an explicit or carried fraction."""
+        if not 0 <= fx < self.count:return None
+        if self.dvhs[fx] is not None:return self.dvhs[fx]
+        source=self.dvh_sources[fx]
+        return self.dvhs[source] if source is not None else None
+
+    def select_fraction(self, fx):
+        if type(fx) is not int or not 0 <= fx < self.count:
+            raise ValueError('Choose an active fraction.')
+        self.current_fraction=fx
+
+    def date_mismatches(self, fx):
+        # Compare imported source dates, never the editable treatment date.
+        dvh=self.effective_dvh(fx)
+        if dvh is None or not dvh.source_date:return []
+        rd_date=self.rd_dates[fx] or (self.point_source_dates[fx] if self.point_records[fx] else '')
+        source=self.point_sources[fx]
+        rd_label=f'RD point source date (Fx {source+1})' if not self.rd_dates[fx] and source is not None and source!=fx else 'RD date'
+        return [f'{label}: {date} (DVH: {dvh.source_date})'
+                for label,date in (('RP date',self.rp_dates[fx]),(rd_label,rd_date))
+                if date and date!=dvh.source_date]
+
+    def all_attachments(self, fx):
+        legacy=[{'name':f'Screenshot {i+1}.png','kind':'image','data':data}
+                for i,data in enumerate(self.screenshot_images(fx))]
+        return legacy+list(self.attachments[fx])
 
     def set_fx_date(self, fx, value):
         if not 0 <= fx < self.count:raise ValueError('Inactive fraction.')
@@ -443,6 +482,7 @@ class Course:
 
     def copy(self, src, dest):
         if not self.fx_date_edited[dest]:self.fx_dates[dest]=self.fx_dates[src]
+        self.dvh_sources[dest] = self.dvh_sources[src] if self.dvh_sources[src] is not None else src
         self.values[dest] = self.values[src].copy()
         self.relative_doses[dest] = self.relative_doses[src].copy()
         self.plans[dest] = self.plans[src]
@@ -460,6 +500,9 @@ class Course:
                 self.explicit[fx] = False
                 self.modalities[fx] = 'MRI + CT'
                 self.dvhs[fx] = None
+                self.dvh_sources[fx] = None
+                self.attachments[fx] = []
+                self.rd_dates[fx] = self.date_acknowledgments[fx] = ""
                 self.screenshots[fx] = None
                 self.fx_dates[fx] = ''
                 self.fx_date_edited[fx] = False
@@ -484,6 +527,7 @@ class Course:
                     self.point_source_dates[dest]=self.point_source_dates[src]
                     self.point_sources[dest]=src
         self.count = count
+        if self.current_fraction is not None and self.current_fraction>=count:self.current_fraction=None
 
     def load(self, fx, path, volumes_cc=None):
         if not 0 <= fx < self.count:
@@ -491,20 +535,16 @@ class Course:
         parsed = parse_dvh(path,self.prescription_gy,volumes_cc,mode=self.mode)
         # Validate both fields before changing any state.
         for label, current, new in [('Patient', self.patient, parsed.patient), ('Patient ID', self.patient_id, parsed.patient_id)]:
-            if current and new and current.casefold() != new.casefold():
+            if current and new and not identity_equal(label,current,new):
                 raise ValueError(f'{label} mismatch: loaded {new}; dashboard {current}.')
         self.patient = self.patient or parsed.patient
         self.patient_id = self.patient_id or parsed.patient_id
-        replacing_dvh=self.explicit[fx]
         self.explicit[fx] = True
         self.dvhs[fx] = parsed
-        self.screenshots[fx] = None
-        if replacing_dvh:
-            self.ct_dates[fx] = ''
-            self.rp_names[fx] = self.rp_dates[fx] = ''
-            self.clear_points(fx)
+        # DVH replacement does not erase separately imported DICOMs or attachments.
         for dest in range(fx, self.count):
             if dest == fx or not self.explicit[dest]:
+                self.dvh_sources[dest]=fx
                 # MATLAB preserves existing metrics absent from the new file.
                 if not self.fx_date_edited[dest]:self.fx_dates[dest]=parsed.source_date or ''
                 self.values[dest].update(parsed.metrics)
@@ -530,10 +570,18 @@ class PlanComparison:
         references = [(course.patient, course.patient_id)] + [(p.patient, p.patient_id) for p in others]
         for patient, patient_id in references:
             for label, current, new in [('Patient', patient, parsed.patient), ('Patient ID', patient_id, parsed.patient_id)]:
-                if current and new and current.casefold() != new.casefold():
+                if current and new and not identity_equal(label,current,new):
                     raise ValueError(f'{label} mismatch: loaded {new}; comparison {current}.')
         self.plans[slot] = parsed
         self.files[slot] = Path(path).name
+        return parsed
+
+    def rematch_structures(self, slot, matches, course, volumes_cc=None):
+        old=self.plans[slot]
+        if old is None:raise ValueError('Load a comparison DVH first.')
+        parsed=parse_dvh(None,course.prescription_gy,{**old.volumes_cc,**(volumes_cc or {})},course.mode,
+                         structure_matches=matches,source_text=old.source_text,source_date=old.source_date)
+        self.plans[slot]=parsed
         return parsed
 
     def scenario(self, slot, course):

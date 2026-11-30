@@ -4,11 +4,13 @@ from copy import deepcopy
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, font as tkfont
-from embrace_core import Course, STRUCTURES, eqd2, fmt, status
+from embrace_core import Course, STRUCTURES, eqd2, fmt, status, identity_equal
 from embrace_export import export_workbook
 from embrace_import import import_with_volumes
 from embrace_pdf import export_pdf
 from embrace_comparison import ComparisonTab
+from embrace_session_ui import SessionUI
+from embrace_brand import brand_label
 
 from embrace_theme import BG, SURFACE, ALT, HEADER, INK, MUTED, BLUE, INPUT_INK, INACTIVE, COLORS, FONT, TITLE_FONT, TEXT_SIZE, apply_theme
 
@@ -165,14 +167,13 @@ class MetricTable(tk.Frame):
                     self.cell(self.grid_frame,row,7,metric.goal,'#fafbfc')
                     self.cell(self.grid_frame,row,8,metric.hard,'#fafbfc')
                     row+=1
-        if app.course.mode=='GYN':
-            point_section('REFERENCE POINTS')
-            self.cell(self.grid_frame,row,0,'Point source date (RD)','#fafbfc')
-            for fx in range(5):app.point_dates[fx]=self.cell(self.grid_frame,row,fx+1,'','#fafbfc')
-            for col in (6,7,8):self.cell(self.grid_frame,row,col,'','#fafbfc')
-            row+=1
-            from embrace_points import REFERENCE_KEYS
-            add_points(REFERENCE_KEYS)
+        point_section('REFERENCE POINTS')
+        self.cell(self.grid_frame,row,0,'Point source date (RD)','#fafbfc')
+        for fx in range(5):app.point_dates[fx]=self.cell(self.grid_frame,row,fx+1,'','#fafbfc')
+        for col in (6,7,8):self.cell(self.grid_frame,row,col,'','#fafbfc')
+        row+=1
+        from embrace_points import REFERENCE_KEYS
+        add_points(REFERENCE_KEYS)
         self.cylinder=app.course.mode=='Cylinder'
         if self.cylinder:
             for grid in (self.head_grid,self.grid_frame):
@@ -189,6 +190,8 @@ class MetricTable(tk.Frame):
         return label
 
     def resize(self,event):
+        if getattr(self,"last_width",None)==event.width:return
+        self.last_width=event.width
         # Identical pixel widths ensure header/body alignment at any window size.
         self.canvas.itemconfigure(self.window,width=event.width)
         proportions=[185,118,118,118,118,118,115,95,95]
@@ -247,20 +250,20 @@ class MetricTable(tk.Frame):
             self.bind_wheel(child)
 
 
-class App(tk.Tk):
-    def __init__(self):
+class App(SessionUI,tk.Tk):
+    def __init__(self,require_fraction=True):
         super().__init__()
         from embrace_icon import apply_icon
         apply_icon(self)
+        self.enforce_fraction=require_fraction
         self.course=Course()
         self._committing=False
         self.dvh_folder=None
         self.title('EMBRACE-2 EQD2 Excel Autogenerator')
-        # Fit the screen's height; cap width so table columns never stretch too wide.
+        # Fit the screen height; allow unrestricted horizontal resizing.
         height=min(980,self.winfo_screenheight()-90)
         self.geometry(f'1200x{height}+{max(0,(self.winfo_screenwidth()-1200)//2)}+0')
-        self.minsize(1020,min(680,height))
-        self.maxsize(1400,self.winfo_screenheight())
+        self.minsize(700,min(600,height))
         self.configure(bg=BG)
         apply_theme(self)
         row_probe=ttk.Combobox(self,width=1,state='readonly')
@@ -274,7 +277,10 @@ class App(tk.Tk):
         self.mode_var=tk.StringVar(value='GYN')
         box=ttk.Combobox(chooser,textvariable=self.mode_var,values=['GYN','Cylinder'],state='readonly',width=12)
         box.pack(side='left');box.bind('<<ComboboxSelected>>',self.change_mode)
+        self.setup_session_actions()
+        if not require_fraction:self.course.select_fraction(0)
         self.build_pages()
+        if require_fraction:self.after_idle(self.prompt_fraction)
 
     def change_mode(self,event=None):
         mode=self.mode_var.get()
@@ -293,6 +299,33 @@ class App(tk.Tk):
             self.comparison.prescription_var.set(fmt(rx));self.comparison.prescription_displayed=fmt(rx)
             self.comparison.refresh()
 
+        if self.course.current_fraction is None:
+            if self.enforce_fraction:self.after_idle(self.prompt_fraction)
+            else:self.course.select_fraction(0);self.refresh()
+
+    def invalidate_preview(self):
+        if hasattr(self,"preview") and self.notebook.select()==str(self.preview):
+            if getattr(self,"preview_job",None):self.after_cancel(self.preview_job)
+            def refresh():
+                self.preview_job=None
+                if self.preview.winfo_exists():self.preview.refresh_document()
+            self.preview_job=self.after_idle(refresh)
+
+    def manage_attachments(self):
+        from embrace_documents import manage_attachments
+        manage_attachments(self)
+
+    def confirm_source_dates(self,course,fx):
+        pending=[]
+        for index in range(course.count):
+            signature="\n".join(course.date_mismatches(index))
+            if signature and signature!=course.date_acknowledgments[index]:
+                carried=f" (DVH carried from Fx {course.dvh_sources[index]+1})" if course.dvhs[index] is None and course.dvh_sources[index] is not None else ""
+                pending.append(f"Fx {index+1}{carried}:\n{signature}")
+        if pending and not messagebox.askyesno("Check source dates","Source dates differ.\n\n"+"\n\n".join(pending)+"\n\nKeep this import?",default="no",parent=self):return False
+        for index in range(course.count):course.date_acknowledgments[index]="\n".join(course.date_mismatches(index))
+        return True
+
     def build_pages(self):
         self.title(self.course.title+" Excel Autogenerator")
         self.notebook=ttk.Notebook(self)
@@ -306,7 +339,7 @@ class App(tk.Tk):
         self.status_text=tk.StringVar(value='')
         # Drag the divider to allocate space; setup itself stays stationary.
         content=self.dashboard_split=tk.PanedWindow(self.dashboard,orient='vertical',
-            bg=FRAME,borderwidth=0,sashwidth=2,sashrelief='flat',showhandle=False,sashcursor='sb_v_double_arrow')
+            bg=FRAME,borderwidth=0,sashwidth=2,sashrelief='flat',showhandle=False,sashcursor='sb_v_double_arrow',opaqueresize=False,proxybackground='#327ca5',proxyborderwidth=1)
         setup=tk.Frame(content,bg=FRAME)
         setup.pack_propagate(False)
         self.top=tk.Frame(setup,bg=FRAME)
@@ -317,7 +350,7 @@ class App(tk.Tk):
         top=tk.Frame(self.top,bg=FRAME)
         top.pack(fill='x',padx=12,pady=(2,2))
         tk.Label(top,text=self.course.title+'  Course Dashboard',bg=FRAME,fg='white',font=(TITLE_FONT,14,'bold')).pack(side='left')
-        tk.Label(top,text='UFHPTI',bg=FRAME,fg='#fa4a00',font=(FONT,12,'bold')).pack(side='right')
+        brand_label(top).pack(side='right',padx=(12,0))
         self.patient=tk.Label(top,bg=FRAME,fg='white',font=(FONT,TEXT_SIZE),anchor='e')
         self.patient.pack(side='right',padx=16)
         controls=tk.Frame(self.top,bg=BG,padx=6,pady=2)
@@ -384,19 +417,17 @@ class App(tk.Tk):
         attachments.pack(side='left',before=count)
         tk.Frame(controls,bg='#d3d8dc',width=1,height=22).pack(side='left',before=count,padx=12)
         tk.Label(controls,text='BT Rx:',bg=BG,fg=INK,font=(FONT,TEXT_SIZE)).pack(side='left',before=count,padx=(0,4))
-        tk.Label(attachments,text='PDF fraction',bg=BG,fg='#003f5c',font=(FONT,TEXT_SIZE,'bold')).pack(side='left')
-        self.image_fx=tk.StringVar(value='Fx 1')
+        tk.Label(attachments,text='Current fraction',bg=BG,fg='#003f5c',font=(FONT,TEXT_SIZE,'bold')).pack(side='left')
+        self.image_fx=tk.StringVar(value=f'Fx {self.course.current_fraction+1}' if self.course.current_fraction is not None else '')
         self.image_fx_box=ttk.Combobox(attachments,textvariable=self.image_fx,state='readonly',width=5,style='Report.TCombobox',font=(FONT,TEXT_SIZE,'bold'),justify='center')
         self.image_fx_box.pack(side='left',padx=5)
+        self.image_fx_box.bind('<<ComboboxSelected>>',self.fraction_changed)
         ttk.Button(attachments,text='Snip Screen',style='Primary.TButton',command=lambda:self.add_screenshot(True)).pack(side='left',padx=3)
-        image_menu=ttk.Menubutton(attachments,text='Screenshots')
-        menu=tk.Menu(image_menu,tearoff=False)
-        menu.add_command(label='Add file…',command=lambda:self.add_screenshot(False))
-        menu.add_command(label='Snip screen…',command=lambda:self.add_screenshot(True))
-        menu.add_separator();menu.add_command(label='Manage images…',command=self.remove_screenshot)
-        image_menu.configure(menu=menu);image_menu.pack(side='left',padx=3)
+        ttk.Button(attachments,text='Manage Attachments',command=self.manage_attachments).pack(side='left',padx=3)
         self.image_status=tk.Label(attachments,text='',bg=BG,fg=MUTED,font=(FONT,TEXT_SIZE))
         self.image_status.pack(side='left',padx=6)
+        self.date_warning=tk.Label(file_content,bg=FRAME,fg='#ffce80',anchor='w',justify='left',font=(FONT,TEXT_SIZE))
+        self.date_warning.pack(fill='x',padx=12)
         self.show_files=tk.BooleanVar(value=True)
         bt_heading=tk.Label(self.top,text='BRACHYTHERAPY',bg=FRAME,fg='white',font=(FONT,TEXT_SIZE,'bold'),anchor='w')
         bt_heading.pack(fill='x',padx=14,pady=(4,1),before=controls)
@@ -453,19 +484,31 @@ class App(tk.Tk):
             nonlocal divider_adjusted,drag_offset
             divider_adjusted=True
             drag_offset=event.y_root-content.winfo_rooty()-content.sash_coord(0)[1]
+            content.proxy_place(0,content.sash_coord(0)[1])
         def drag_resize(event):
             y=event.y_root-content.winfo_rooty()-drag_offset
-            content.sash_place(0,0,max(120,min(y,content.winfo_height()-137)))
+            content.proxy_place(0,max(minimum_setup(),min(y,content.winfo_height()-137)))
+        def finish_resize(event):
+            y=content.proxy_coord()[1]
+            content.proxy_forget()
+            content.sash_place(0,0,max(minimum_setup(),y))
+        def minimum_setup():
+            return min(self.top.winfo_reqheight()+2,max(120,content.winfo_height()-137))
         def sash_pressed(event):
             nonlocal divider_adjusted
             if content.identify(event.x,event.y):divider_adjusted=True
         resize_grip.bind('<ButtonPress-1>',start_resize)
         resize_grip.bind('<B1-Motion>',drag_resize)
+        resize_grip.bind('<ButtonRelease-1>',finish_resize)
         resize_grip.bind('<Enter>',lambda e:resize_grip.configure(bg='#35434c'))
         resize_grip.bind('<Leave>',lambda e:resize_grip.configure(bg=FRAME))
         content.bind('<ButtonPress-1>',sash_pressed,add='+')
         def position_divider(event=None):
-            if divider_adjusted or not content.winfo_exists() or content.winfo_height()<260:return
+            if not content.winfo_exists() or content.winfo_height()<260:return
+            minimum=minimum_setup()
+            if int(content.panecget(setup,"minsize"))!=minimum:
+                content.paneconfigure(setup,minsize=minimum)
+            if divider_adjusted:return
             # Expand through CT Date by default, while retaining worksheet access
             # on small displays. Once dragged, preserve the user's allocation.
             height=max(120,min(self.top.winfo_reqheight()+file_content.winfo_reqheight()+2,
@@ -539,13 +582,22 @@ class App(tk.Tk):
             self.modality_vars[fx].set(c.modalities[fx] if fx<c.count else '')
             box.configure(state='readonly' if fx<c.count else 'disabled')
         self.image_fx_box.configure(values=[f'Fx {i+1}' for i in range(c.count)])
-        if int(self.image_fx.get().split()[-1])>c.count: self.image_fx.set('Fx 1')
-        attached=[f'Fx {i+1}: {len(c.screenshot_images(i))}' for i in range(c.count) if c.screenshot_images(i)]
-        self.image_status.configure(text='Images — '+', '.join(attached) if attached else '')
+        self.image_fx.set(f'Fx {c.current_fraction+1}' if c.current_fraction is not None else '')
+        attached=[f'Fx {i+1}: {len(c.all_attachments(i))}' for i in range(c.count) if c.all_attachments(i)]
+        self.image_status.configure(text='Attachments — '+', '.join(attached) if attached else '')
         self.prescription_var.set(fmt(c.prescription_gy))
         self.prescription_displayed=self.prescription_var.get()
         self.rx_summary.configure(text=f'→  Total {fmt(c.count*c.prescription_gy)} Gy   ·   EQD2₁₀ {fmt(c.prescription_eqd2())} Gy')
-        self.patient.configure(text=f'Patient: {c.patient or "—"}   |   ID: {c.patient_id or "—"}')
+        identity=c
+        if not c.patient and not c.patient_id and hasattr(self,'comparison'):
+            identity=next((p for p in self.comparison.model.plans if p),c)
+        patient_text=f'Patient: {identity.patient or "—"}   |   ID: {identity.patient_id or "—"}'
+        self.patient.configure(text=patient_text)
+        if hasattr(self,'preview'):self.preview.patient.configure(text=patient_text)
+        warnings=[f'Fx {i+1}: '+ '; '.join(c.date_mismatches(i)) for i in range(c.count) if c.date_mismatches(i)]
+        self.date_warning.configure(text='Source dates differ — '+ ' | '.join(warnings) if warnings else '')
+        if warnings:self.date_warning.pack(fill='x',padx=12,pady=3)
+        else:self.date_warning.pack_forget()
         for fx,label in enumerate(self.file_labels):
             date=c.dvhs[fx].source_date if c.dvhs[fx] else ''
             text=c.files[fx] or '—'
@@ -568,7 +620,7 @@ class App(tk.Tk):
             button.configure(state='normal' if has_structures else 'disabled')
         for fx,button in enumerate(self.point_review_buttons):
             source=c.point_sources[fx]
-            has_points=fx<c.count and c.mode=='GYN' and bool(c.point_records[fx])
+            has_points=fx<c.count and bool(c.point_records[fx])
             carried=has_points and source is not None and source!=fx and not c.point_explicit[fx]
             label=self.point_carry_labels[fx]
             if not has_points or carried:
@@ -678,6 +730,9 @@ class App(tk.Tk):
             return
         self.course.set_count(selected)
         self.refresh()
+        if self.course.current_fraction is None:
+            if self.enforce_fraction:self.after_idle(self.prompt_fraction)
+            else:self.course.select_fraction(0);self.refresh()
         self.status_text.set(f'{self.course.count}-fraction course selected.')
 
     def choose_dvh_file(self,title):
@@ -704,10 +759,11 @@ class App(tk.Tk):
             for plan in self.comparison.model.plans:
                 if plan:
                     for label,current,new in [('Patient',plan.patient,parsed.patient),('Patient ID',plan.patient_id,parsed.patient_id)]:
-                        if current and new and current.casefold()!=new.casefold():
+                        if current and new and not identity_equal(label,current,new):
                             raise ValueError(f'{label} does not match the loaded comparison plans. Clear the comparison before changing patients.')
+            if not self.confirm_source_dates(candidate,fx):return
             self.course=candidate
-            self.refresh()
+            self.refresh();self.invalidate_preview()
             self.status_text.set(f'Loaded Fx {fx+1}; carried into later fractions without their own import.'+(' Ignored: '+', '.join(parsed.ignored) if parsed.ignored else ''))
         except (ValueError,OSError) as error:
             messagebox.showerror('DVH Import Error',str(error),parent=self)
@@ -724,6 +780,7 @@ class App(tk.Tk):
             if result is None:return
             candidate=deepcopy(self.course)
             candidate.patient_id=candidate.patient_id or result['patient_id']
+            candidate.patient=candidate.patient or result.get('patient','')
             for plan in self.comparison.model.plans:
                 if plan and plan.patient_id and plan.patient_id.casefold()!=candidate.patient_id.casefold():
                     raise ValueError('DICOM patient does not match the loaded comparison plans.')
@@ -731,30 +788,33 @@ class App(tk.Tk):
             if result['rp_name'] is not None:
                 candidate.rp_names[fx]=result['rp_name'];candidate.rp_dates[fx]=result['rp_date']
             points=result['points']
-            if points is not None and candidate.mode=='GYN':
+            if result.get('rd_date'):candidate.rd_dates[fx]=result['rd_date']
+            if points is not None:
                 candidate.set_points(fx,points,result['date'])
-            self.course=candidate;self.dvh_folder=str(Path(paths[0]).parent);self.refresh()
+            if not self.confirm_source_dates(candidate,fx):return
+            self.course=candidate;self.dvh_folder=str(Path(paths[0]).parent);self.refresh();self.invalidate_preview()
             matched=sum(bool(p['target']) for p in points or [])
             self.status_text.set(f'Fx {fx+1}: DICOM loaded. '+(f'{matched} point doses matched. ' if points is not None else '')+' '.join(result['warnings']))
-            if points and candidate.mode=='GYN' and any(not p['target'] for p in points):self.review_loaded_points(fx)
+            if points and any(not p['target'] for p in points):self.review_loaded_points(fx)
         except Exception as error:messagebox.showerror('DICOM import',str(error),parent=self)
 
-    def review_structure_matches(self, fx):
+    def review_structure_matches(self, fx, comparison=False):
         if not self.commit_inputs():return
-        if fx>=self.course.count or self.course.dvhs[fx] is None:return
-        parsed=self.course.dvhs[fx]
-        dialog=tk.Toplevel(self,bg=BG);dialog.title(f'Fx {fx+1}: Structure matches')
+        parsed=self.comparison.model.plans[fx] if comparison else self.course.dvhs[fx]
+        if parsed is None:return
+        context=f"Plan {fx+1}" if comparison else f"Fx {fx+1}"
+        dialog=tk.Toplevel(self,bg=BG);dialog.title(f'{context}: Structure matches')
         dialog.transient(self);dialog.grab_set()
         dialog.minsize(560,280)
         heading=tk.Frame(dialog,bg=BG)
         heading.pack(fill='x',padx=20,pady=(16,12))
-        tk.Label(heading,text=f'Structure matches · Fx {fx+1}',bg=BG,fg=INK,
+        tk.Label(heading,text=f'Structure matches · {context}',bg=BG,fg=INK,
                  font=(FONT,12,'bold'),anchor='w').pack(fill='x')
         metadata=tk.Frame(heading,bg=BG)
         metadata.pack(fill='x',pady=(6,0))
         metadata.columnconfigure(1,weight=1)
         for row,(label,value) in enumerate((('DVH plan',parsed.plan or '—'),
-                                            ('TXT file',self.course.files[fx] or '—'))):
+                                            ('TXT file',(self.comparison.model.files[fx] if comparison else self.course.files[fx]) or '—'))):
             tk.Label(metadata,text=label,bg=BG,fg=MUTED,font=(FONT,TEXT_SIZE),
                      anchor='w').grid(row=row,column=0,sticky='nw',padx=(0,12),pady=1)
             tk.Label(metadata,text=value,bg=BG,fg=INK,font=(FONT,TEXT_SIZE),
@@ -826,10 +886,12 @@ class App(tk.Tk):
         def apply():
             try:
                 matches={name:choices[var.get()] for name,var in selections}
-                candidate=deepcopy(self.course)
-                result=import_with_volumes(dialog,lambda volumes:candidate.rematch_structures(fx,matches,volumes))
+                candidate=deepcopy(self.comparison.model if comparison else self.course)
+                result=import_with_volumes(dialog,lambda volumes:candidate.rematch_structures(fx,matches,self.comparison.settings(),volumes) if comparison else candidate.rematch_structures(fx,matches,volumes))
                 if result is None:return
-                self.course=candidate;self.refresh()
+                if comparison:self.comparison.model=candidate;self.comparison.refresh()
+                else:self.course=candidate;self.refresh()
+                self.invalidate_preview()
                 self.status_text.set(f'Fx {fx+1}: structure matches updated.')
                 dialog.destroy()
             except (ValueError,OSError) as error:
@@ -881,7 +943,7 @@ class App(tk.Tk):
                 messagebox.showerror('Duplicate point','Choose a different worksheet destination for each point.',parent=dialog);return
             for point,target in zip(records,targets):point['target']=target
             self.course.set_points(fx,records,self.course.point_source_dates[fx])
-            self.refresh();dialog.destroy()
+            self.refresh();self.invalidate_preview();dialog.destroy()
         ttk.Button(dialog,text='Apply matches',command=apply).grid(row=len(records)+2,column=3,padx=8,pady=10)
         ttk.Button(dialog,text='Close',command=dialog.destroy).grid(row=len(records)+2,column=0,padx=8,pady=10)
 
@@ -891,6 +953,7 @@ class App(tk.Tk):
             self.count.set(f'{self.course.count} Fx')
             self.refresh()
             self.status_text.set('Dashboard cleared.')
+            self.after_idle(self.prompt_fraction)
 
     def export(self):
         if not self.commit_inputs():
@@ -930,58 +993,29 @@ class App(tk.Tk):
             'Load one DVH TXT file per candidate plan. RD/RP files are not needed there.',parent=self)
 
     def add_screenshot(self,capture):
-        if not self.commit_inputs(): return
-        from embrace_attachments import choose_image,capture_monitor
-        fx=int(self.image_fx.get().split()[-1])-1
+        if not capture:return self.manage_attachments()
+        fx=self.require_fraction()
+        if fx is None or not self.commit_inputs():return
+        from embrace_attachments import capture_monitor
         def accept(data):
-            self.course.screenshots[fx]=self.course.screenshot_images(fx)+[data]
-            self.refresh()
-            if self.notebook.select()==str(self.preview):
-                self.preview.refresh_document()
-        (capture_monitor if capture else choose_image)(self,accept)
+            self.course.attachments[fx].append({'name':f'Screenshot {len(self.course.all_attachments(fx))+1}.png','kind':'image','data':data})
+            self.refresh();self.invalidate_preview()
+        capture_monitor(self,accept)
 
     def remove_screenshot(self):
-        if not self.commit_inputs(): return
-        fx=int(self.image_fx.get().split()[-1])-1
-        images=self.course.screenshot_images(fx)
-        dialog=tk.Toplevel(self);dialog.title(f'Fx {fx+1} screenshots')
-        dialog.transient(self)
-        from PIL import Image,ImageTk
-        import io
-        listing=tk.Listbox(dialog,height=6,exportselection=False)
-        listing.pack(fill='x',padx=12,pady=8)
-        preview=tk.Label(dialog);preview.pack(padx=12,pady=8)
-        def show(event=None):
-            selected=listing.curselection()
-            if not selected:preview.configure(image='');preview.image=None;return
-            with Image.open(io.BytesIO(images[selected[0]])) as image:
-                image.thumbnail((600,350));photo=ImageTk.PhotoImage(image)
-            preview.configure(image=photo);preview.image=photo
-        def populate():
-            listing.delete(0,'end')
-            for i in range(len(images)):listing.insert('end',f'Image {i+1}')
-            if images:listing.selection_set(0)
-            show()
-        def remove():
-            selected=listing.curselection()
-            if selected:
-                images.pop(selected[0]);self.course.screenshots[fx]=images or None
-                populate();self.refresh()
-        listing.bind('<<ListboxSelect>>',show)
-        ttk.Button(dialog,text='Remove selected image',command=remove).pack(side='left',padx=12,pady=8)
-        ttk.Button(dialog,text='Done',command=dialog.destroy).pack(side='right',padx=12,pady=8)
-        populate()
+        self.manage_attachments()
 
     def export_report(self):
         if not self.commit_inputs():
             return
         missing=[]
-        fraction=int(self.image_fx.get().split()[-1])-1
+        fraction=self.require_fraction()
+        if fraction is None:return
         for fx in (fraction,):
             absent=[]
             if not self.course.modalities[fx]: absent.append('localization (MR/CT)')
-            if not self.course.dvhs[fx] or not self.course.dvhs[fx].curves: absent.append('DVH curves (reload TXT)')
-            if not self.course.screenshots[fx]: absent.append('Oncentra screenshot (Snip screen or Attach screenshot)')
+            if not self.course.effective_dvh(fx) or not self.course.effective_dvh(fx).curves: absent.append('DVH curves (reload TXT)')
+            if not self.course.all_attachments(fx): absent.append('attachments (Snip Screen or Manage Attachments)')
             if absent: missing.append(f'Fx {fx+1}: '+', '.join(absent))
         if missing and not messagebox.askyesno('Missing report details','The following items are missing:\n\n'+'\n'.join(missing)+'\n\nExport without these items? Choose No to add them first.',default='no',parent=self):
             return
@@ -1003,7 +1037,7 @@ def packaged_smoke_test(report_path):
     """Exercise the frozen GUI and resource lookup without any patient data."""
     import json
     import tempfile
-    app=App()
+    app=App(require_fraction=False)
     try:
         app.update()
         assert app.course.count==4 and app.course.prescription_gy==7.0

@@ -34,11 +34,11 @@ def draw_trial_reference(canvas, width):
 
 
 def draw_letterhead(canvas):
-    """Text-based UFHPTI treatment pending a supplied institutional template."""
+    """Official institutional logo on the report letterhead."""
     canvas.saveState()
     canvas.setFillColor(UF_BLUE)
-    canvas.setFont('Helvetica-Bold',22)
-    canvas.drawString(42,754,'UFHPTI')
+    from embrace_brand import LOGO
+    canvas.drawImage(str(LOGO),42,748,width=140,height=36,preserveAspectRatio=True,mask='auto')
     canvas.setFont('Helvetica',9)
     canvas.drawRightString(570,758,'EMBRACE-II / EQD2')
     canvas.setStrokeColor(UF_BLUE)
@@ -53,7 +53,7 @@ def draw_letterhead(canvas):
 def export_pdf(course, output, fraction=0, worksheet_only=False):
     """Print the dashboard data in the EMBRACE worksheet's column order."""
     output=Path(output)
-    if not any(v is not None for values in course.values[:course.count] for v in values.values()):
+    if not any(v is not None for values in course.values[:course.count]+course.point_doses[:course.count] for v in values.values()):
         raise ValueError('There are no brachytherapy fraction values to export.')
     compact=course.mode=='GYN'
     normal=ParagraphStyle('Worksheet',fontName='Helvetica',fontSize=6.5 if compact else 8,leading=8 if compact else 10,textColor=INK)
@@ -105,7 +105,7 @@ def export_pdf(course, output, fraction=0, worksheet_only=False):
         rows.append(['Fx date']+[p(course.fx_dates[i] or '—',small) for i in range(n)]+['']*4)
         rows.append(['Plan / source']+[p(course.files[i] or course.plans[i] or 'Manual',small) for i in range(n)]+['']*4)
         rows.append(['DVH Date']+[p(course.dvhs[i].source_date or 'Unavailable',small) if course.dvhs[i] else p('Not imported',small) for i in range(n)]+['']*4)
-        rows.append(['CT date (manual)']+[p(course.ct_dates[i] or 'Not entered',small) for i in range(n)]+['']*4)
+        rows.append(['CT date']+[p(course.ct_dates[i] or 'Not entered',small) for i in range(n)]+['']*4)
         def point_rows(keys):
             for key,label,_,ab in POINTS:
                 if key not in keys:continue
@@ -139,7 +139,7 @@ def export_pdf(course, output, fraction=0, worksheet_only=False):
                     r=len(rows)-1
                     commands += [('BACKGROUND',(n+2,r),(n+2,r),STATUS[status(course.total(k),metric)]),('FONTNAME',(n+1,r),(n+2,r),'Helvetica-Bold')]
             commands.append(('NOSPLIT',(0,roi_start),(-1,len(rows)-1)))
-        if compact:
+        if compact or page==len(sections)-1:
             reference_start=len(rows)
             r=len(rows);rows.append(['REFERENCE POINTS']+['']*(n+4))
             commands.extend([('SPAN',(0,r),(-1,r)),('BACKGROUND',(0,r),(-1,r),band),('FONTNAME',(0,r),(-1,r),'Helvetica-Bold'),('NOSPLIT',(0,r),(-1,r+1))])
@@ -156,7 +156,7 @@ def export_pdf(course, output, fraction=0, worksheet_only=False):
         section=Table([[heading]],colWidths=[sum(widths)],hAlign='LEFT')
         section.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),INK),('TEXTCOLOR',(0,0),(-1,-1),colors.white),('FONTNAME',(0,0),(-1,-1),'Helvetica-Bold'),('FONTSIZE',(0,0),(-1,-1),10),('TOPPADDING',(0,0),(-1,-1),4),('BOTTOMPADDING',(0,0),(-1,-1),4)]))
         story += [section,style_table(Table(rows,colWidths=widths,repeatRows=5,hAlign='LEFT'),commands)]
-    if course.mode=='GYN' and any(course.point_records[:course.count]):
+    if any(course.point_records[:course.count]):
         story += [PageBreak(),p('EMBRACE-2 | POINT SOURCE DETAILS',title),Spacer(1,8),
                   p('RD physical doses and reviewed worksheet destinations. Unassigned points are not included in worksheet totals.'),Spacer(1,8)]
         point_labels={key:label for key,label,_,_ in POINTS}
@@ -193,6 +193,9 @@ def export_pdf(course, output, fraction=0, worksheet_only=False):
         else:
             doc=SimpleDocTemplate(temp,pagesize=(792,612),leftMargin=30,rightMargin=30,topMargin=18,bottomMargin=48,title=course.title+' worksheet',author='EMBRACE EQD2')
             doc.build(story,onFirstPage=footer,onLaterPages=footer)
+        if not worksheet_only:
+            from embrace_documents import merge_report_attachments
+            merge_report_attachments(temp,course.all_attachments(fraction),course,fraction)
         os.replace(temp,output)
     finally:
         if os.path.exists(temp): os.unlink(temp)

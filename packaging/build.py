@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import platform
+import plistlib
 import subprocess
 import sys
 import zipfile
@@ -22,6 +23,13 @@ if platform_name == 'Darwin':
     command += ['--osx-bundle-identifier', 'org.floridamedphysics.embrace-eqd2']
 command += [str(ROOT/'Python/EMBRACE2_EQD2_Excel_Autogenerator.py')]
 subprocess.run(command, cwd=ROOT, check=True)
+if platform_name == 'Darwin':
+    bundle=ROOT/'dist'/f'{NAME}.app'
+    plist=bundle/'Contents/Info.plist'
+    info=plistlib.loads(plist.read_bytes())
+    info['NSAppleEventsUsageDescription']='Convert attached Word documents to PDF for inclusion in the patient report.'
+    plist.write_bytes(plistlib.dumps(info))
+    subprocess.run(['codesign','--force','--deep','--sign','-',str(bundle)],check=True)
 exe = ROOT/'dist'/('EMBRACE EQD2.exe' if platform_name == 'Windows' else 'EMBRACE EQD2.app/Contents/MacOS/EMBRACE EQD2')
 report = ROOT/'build/packaged-smoke-test.json'
 report.unlink(missing_ok=True)

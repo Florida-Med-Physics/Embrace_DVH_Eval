@@ -1,4 +1,4 @@
-"""Relative DVH plots and source-data tables for explicitly imported fractions."""
+"""Relative DVH plots and source-data tables for imported and carried fractions."""
 import io
 import math
 from xml.sax.saxutils import escape
@@ -72,7 +72,8 @@ def plot(parsed,prescription):
         points=[coordinate for d,v in visible for coordinate in (x+w*d/xmax,y+h*v/100)]
         if len(points)>=4: drawing.add(PolyLine(points,strokeColor=color,strokeWidth=.65))
         drawing.add(Rect(606,240-i*14,6,6,fillColor=color,strokeColor=None))
-        name=curve['name']
+        destination=next((title for title,k,_ in STRUCTURES if k==key),key)
+        name=f"{destination}: {curve['name']}"
         drawing.add(String(615,240-i*14,name,fontSize=min(7,95/max(len(name)*.55,1))))
     # Label target intersections using the same interpolated values as the table.
     occupied=[]
@@ -94,16 +95,9 @@ def appendix(course, fraction=0):
         raise ValueError('Choose an active report fraction.')
     story=[]
     for fx in (fraction,):
-        parsed=course.dvhs[fx]
+        parsed=course.effective_dvh(fx)
         modality=course.modalities[fx] or 'Not specified'
         context=f'Patient: {course.patient or "Not specified"} | ID: {course.patient_id or "Not specified"} | Fx {fx+1} | Localization (MR / CT): {modality}'
-        screenshots=course.screenshot_images(fx)
-        for index,screenshot in enumerate(screenshots,1):
-            story += [PageBreak(),p(f'ONCENTRA / ISODOSE - FRACTION {fx+1} · IMAGE {index} OF {len(screenshots)}'),p(context),Spacer(1,12)]
-            image=Image(io.BytesIO(screenshot))
-            scale=min(720/image.imageWidth,465/image.imageHeight)
-            image.drawWidth=image.imageWidth*scale; image.drawHeight=image.imageHeight*scale
-            story.append(image)
         if parsed and parsed.curves:
             story += [PageBreak(),p(f'RELATIVE DVH - FRACTION {fx+1}'),p(context),
                       p(f'Source: {course.files[fx]} | Prescription: {course.prescription_gy:g} Gy = 100%'),
