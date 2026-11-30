@@ -510,8 +510,10 @@ class App(SessionUI,tk.Tk):
         self.top.bind('<Configure>',position_divider,add='+')
         file_content.bind('<Configure>',position_divider,add='+')
         self.after_idle(position_divider)
-        ttk.Button(footer,text='Export Excel',command=self.export,width=14).pack(side='right',padx=(10,8),pady=5)
-        ttk.Button(footer,text='Export PDF',command=self.export_report,width=14).pack(side='right',padx=(10,0),pady=5)
+        self.save_session_button=ttk.Button(footer,text='Save session',command=self.save_current_session,style='Primary.TButton',width=12)
+        self.save_session_button.pack(side='right',padx=(8,8),pady=5)
+        ttk.Button(footer,text='Export Excel',command=self.export,width=12).pack(side='right',padx=(8,0),pady=5)
+        ttk.Button(footer,text='Export PDF',command=self.export_report,width=12).pack(side='right',padx=(10,0),pady=5)
         ttk.Button(footer,text='Clear all',command=self.clear,width=10).pack(side='right',padx=(10,0),pady=5)
         status_label=tk.Label(footer,textvariable=self.status_text,bg=BG,fg='#505b67',font=(FONT,TEXT_SIZE),anchor='w',justify='left',wraplength=300,height=2)
         # Fixed two-line height: status changes never resize the tables above.
@@ -1029,7 +1031,7 @@ def packaged_smoke_test(report_path):
         app.update()
         assert app.course.count==4 and app.course.prescription_gy==7.0
         original_geometry=app.geometry()
-        for width,height in ((1020,680),(1200,800)):
+        for width,height in ((700,600),(1020,680),(1200,800)):
             app.geometry(f'{width}x{height}')
             app.update()
             for button in app.footer.winfo_children():
