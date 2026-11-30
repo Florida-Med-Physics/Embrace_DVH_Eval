@@ -587,7 +587,9 @@ class App(SessionUI,tk.Tk):
             identity=next((p for p in self.comparison.model.plans if p),c)
         patient_text=f'Patient: {identity.patient or "—"}   |   ID: {identity.patient_id or "—"}'
         self.patient.configure(text=patient_text)
-        if hasattr(self,'preview'):self.preview.patient.configure(text=patient_text)
+        if hasattr(self,'preview'):
+            self.preview.patient.configure(text=patient_text)
+            self.preview.fraction_box.configure(values=[f'Fx {i+1}' for i in range(c.count)])
         warnings=[f'Fx {i+1}: '+ '; '.join(c.date_mismatches(i)) for i in range(c.count) if c.date_mismatches(i)]
         self.date_warning.configure(text='Source dates differ — '+ ' | '.join(warnings) if warnings else '')
         if warnings:self.date_warning.pack(fill='x',padx=12,pady=3)
@@ -1060,6 +1062,14 @@ def packaged_smoke_test(report_path):
         attachment_window.destroy()
         app.preview.refresh_document()
         assert app.preview.document is not None and app.preview.photo is not None
+        app.preview.fraction_box.set('Fx 2')
+        app.preview.fraction_box.event_generate('<<ComboboxSelected>>')
+        assert app.course.current_fraction==1 and app.image_fx_box.get()=='Fx 2'
+        app.preview.refresh_document()
+        assert app.preview.status.get().startswith('Fx 2 ·')
+        app.preview.fraction_box.set('Fx 1')
+        app.preview.fraction_box.event_generate('<<ComboboxSelected>>')
+        app.preview.refresh_document()
         app.preview.move(1)
         assert app.preview.page_index==min(1,len(app.preview.document)-1)
         assert all(label.winfo_ismapped() for label in app.file_labels)

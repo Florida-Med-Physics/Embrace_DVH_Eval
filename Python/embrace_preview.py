@@ -8,7 +8,7 @@ import pypdfium2 as pdfium
 from embrace_pdf import export_pdf
 from embrace_report_items import report_items
 from embrace_brand import brand_label
-from embrace_theme import BG, INK, FONT, TITLE_FONT
+from embrace_theme import BG, INK, FONT, TITLE_FONT, TEXT_SIZE
 
 FRAME='#202326'
 
@@ -29,10 +29,13 @@ class PDFPreviewTab(tk.Frame):
         self.patient.pack(side='right')
         tk.Label(top,text='PDF Preview',bg=FRAME,fg='white',font=(TITLE_FONT,14,'bold'),anchor='w').pack(side='left')
         bar=tk.Frame(self,bg=BG,padx=8,pady=5);bar.pack(fill='x',padx=12,pady=(0,6))
+        ttk.Label(bar,text='PDF fraction').pack(side='left',padx=(0,5))
+        self.fraction_box=ttk.Combobox(bar,textvariable=app.image_fx,values=[f'Fx {i+1}' for i in range(app.course.count)],state='readonly',width=5,style='Report.TCombobox',font=(FONT,TEXT_SIZE,'bold'),justify='center')
+        self.fraction_box.pack(side='left',padx=(0,10))
+        self.fraction_box.bind('<<ComboboxSelected>>',app.fraction_changed)
         self.snip_button=ttk.Button(bar,text='Snip Screen',style='Primary.TButton',command=lambda:app.add_screenshot(True))
         self.snip_button.pack(side='left')
         ttk.Button(bar,text='Manage Attachments',command=app.manage_attachments).pack(side='left',padx=8)
-        ttk.Label(bar,textvariable=app.image_fx).pack(side='left',padx=10)
         ttk.Button(bar,text='Export PDF',command=app.export_report).pack(side='right')
         self.status=tk.StringVar(value='Load a fraction TXT to preview its report.')
         tk.Label(self,textvariable=self.status,bg=FRAME,fg='white',font=(FONT,9),anchor='w',justify='left',wraplength=1000).pack(fill='x',padx=12,pady=(0,5))
