@@ -27,6 +27,7 @@ class PDFPreviewTab(tk.Frame):
         brand_label(top).pack(side='right',padx=(12,0))
         self.patient=tk.Label(top,bg=FRAME,fg='white',font=(FONT,10),anchor='e')
         self.patient.pack(side='right')
+        tk.Label(top,text='PDF Preview',bg=FRAME,fg='white',font=(TITLE_FONT,14,'bold'),anchor='w').pack(side='left')
         bar=tk.Frame(self,bg=BG,padx=8,pady=5);bar.pack(fill='x',padx=12,pady=(0,6))
         self.snip_button=ttk.Button(bar,text='Snip Screen',style='Primary.TButton',command=lambda:app.add_screenshot(True))
         self.snip_button.pack(side='left')

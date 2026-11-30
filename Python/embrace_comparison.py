@@ -27,6 +27,7 @@ class ComparisonTab(tk.Frame):
         brand_label(top).pack(side='right',padx=(12,0))
         self.patient=tk.Label(top,bg=FRAME,fg='white',font=(FONT,10))
         self.patient.pack(side='right')
+        tk.Label(top,text='Plan Comparison',bg=FRAME,fg='white',font=(TITLE_FONT,14,'bold'),anchor='w').pack(side='left')
         control=tk.Frame(self,bg=BG,padx=8,pady=6)
         control.pack(fill='x',padx=12,pady=3)
         tk.Label(control,text='Repeat each plan for',bg=BG,fg=INK,font=(FONT,10)).pack(side='left')
