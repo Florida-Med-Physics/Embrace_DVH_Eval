@@ -198,7 +198,7 @@ class MetricTable(tk.Frame):
         if self.cylinder: proportions=[185,118,118,118,118,118,115,0,0]
         widths=[int(event.width*w/sum(proportions)) for w in proportions]
         widths[0]+=event.width-sum(widths)
-        for grid in (self.head_grid,self.grid_frame,self.app.fraction_grid,self.app.prior_frame):
+        for grid in (self.head_grid,self.grid_frame,self.app.fraction_grid):
             for col,width in enumerate(widths):
                 grid.columnconfigure(col,minsize=width,weight=0)
         # Wrap controls at the shared text size rather than shrinking their fonts.
@@ -224,10 +224,6 @@ class MetricTable(tk.Frame):
         for label in self.app.point_carry_labels+self.app.structure_carry_labels:
             col=int(label.grid_info().get('column',1)) if label.winfo_manager() else 1
             label.configure(wraplength=max(40,widths[col]-10))
-        for label in self.app.prior_frame.winfo_children():
-            if isinstance(label,tk.Label):
-                col=int(label.grid_info()['column'])
-                label.configure(wraplength=max(40,widths[col]-2*int(label.cget('padx'))-4),justify='left' if col==0 else 'center')
         for label in self.grid_frame.grid_slaves(column=0):
             if isinstance(label,tk.Label) and int(label.grid_info().get('columnspan',1))==1:
                 if getattr(label,'compact_point_row',False):
@@ -433,31 +429,27 @@ class App(SessionUI,tk.Tk):
         bt_heading.pack(fill='x',padx=14,pady=(4,1),before=controls)
         self.prior_frame=tk.Frame(self.top,bg='#d3d8dc')
         self.prior_frame.pack(fill='x',padx=12,pady=(0,2),before=bt_heading)
-        ebrt_heading=tk.Label(self.top,text='EXTERNAL BEAM THERAPY',bg=FRAME,fg='white',font=(FONT,TEXT_SIZE,'bold'),anchor='w')
-        ebrt_heading.pack(fill='x',padx=14,pady=(1,1),before=self.prior_frame)
-        for col,(title,weight) in enumerate((('Parameter',4),('Value',1),('Tumour EQD2₁₀ [Gy]',2),('OAR EQD2₃ [Gy]',2))):
-            MetricTable.cell(self.prior_frame,0,col,title,HEADER,True)
-            self.prior_frame.columnconfigure(col,weight=0)
+        prior_titles=['PRIOR RT /\nEBRT','Dose per fraction [Gy]','Fractions without central shield',
+                      'Total dose [Gy]','Tumour EQD2₁₀ [Gy]','OAR EQD2₃ [Gy]']
+        for col,(title,weight) in enumerate(zip(prior_titles,(140,190,260,150,180,180))):
+            self.prior_frame.columnconfigure(col,weight=weight,uniform='prior_columns')
+            label=MetricTable.cell(self.prior_frame,0,col,title,HEADER,True)
+            label.configure(anchor='w' if col==0 else 'center',justify='left' if col==0 else 'center',padx=8)
+            if col==0:label.grid_configure(rowspan=2)
+            def wrap_prior(event):
+                if getattr(event.widget,'last_width',None)!=event.width:
+                    event.widget.last_width=event.width
+                    event.widget.configure(wraplength=max(40,event.width-16))
+            label.bind('<Configure>',wrap_prior)
         self.prior_vars=[tk.StringVar(),tk.StringVar()]
         self.prior_display={}
-        for row,(text,var) in enumerate(zip(('Dose per fraction [Gy]','Fractions without central shield'),self.prior_vars),1):
-            MetricTable.cell(self.prior_frame,row,0,text,'white').configure(padx=12)
-            entry=tk.Entry(self.prior_frame,textvariable=var,bg=BLUE,fg=INPUT_INK,justify='center',relief='flat',borderwidth=0,highlightthickness=0,font=(FONT,TEXT_SIZE),width=6)
-            entry.grid(row=row,column=1,sticky='nsew',padx=(0,1),pady=(0,1))
+        for col,var in enumerate(self.prior_vars,1):
+            entry=tk.Entry(self.prior_frame,textvariable=var,bg=BLUE,fg=INPUT_INK,justify='center',relief='flat',borderwidth=0,highlightthickness=0,font=(FONT,TEXT_SIZE),width=1)
+            entry.grid(row=1,column=col,sticky='nsew',padx=(0,1),pady=(0,1))
             entry.bind('<Return>',self.edit_pending);entry.bind('<FocusOut>',self.edit_pending)
-            for col in (2,3):MetricTable.cell(self.prior_frame,row,col,'','white')
-        MetricTable.cell(self.prior_frame,3,0,'Total dose [Gy]','white',True).configure(padx=12)
-        for col in (1,2,3):self.prior_display[3,col]=MetricTable.cell(self.prior_frame,3,col,'','white',True)
-        # Continue the worksheet grid across the spare width without stretching EBRT.
-        for col in range(4,9):
-            self.prior_frame.columnconfigure(col,weight=0)
-            for row in range(4):
-                MetricTable.cell(self.prior_frame,row,col,'','white')
-        for widget in self.prior_frame.winfo_children():
-            current=str(widget.cget('font'))
-            widget.configure(font=(FONT,TEXT_SIZE,'bold' if 'bold' in current else 'normal'))
-        if self.course.mode=='Cylinder':
-            self.prior_frame.pack_forget();ebrt_heading.pack_forget()
+        for col in (1,2,3):
+            self.prior_display[3,col]=MetricTable.cell(self.prior_frame,1,col+2,'','white',True)
+        if self.course.mode=='Cylinder':self.prior_frame.pack_forget()
         worksheet=tk.Frame(content,bg=FRAME)
         resize_grip=self.resize_grip=tk.Canvas(worksheet,height=7,highlightthickness=0,
             bg=FRAME,cursor='sb_v_double_arrow')
@@ -998,7 +990,7 @@ class App(SessionUI,tk.Tk):
         if fx is None or not self.commit_inputs():return
         from embrace_attachments import capture_monitor
         def accept(data):
-            self.course.attachments[fx].append({'name':f'Screenshot {len(self.course.all_attachments(fx))+1}.png','kind':'image','data':data})
+            self.course.attachments[fx].append({'name':f'Isodose Fx{fx+1} - {len(self.course.all_attachments(fx))+1}.png','kind':'image','data':data})
             self.refresh();self.invalidate_preview()
         capture_monitor(self,accept)
 
@@ -1008,27 +1000,22 @@ class App(SessionUI,tk.Tk):
     def export_report(self):
         if not self.commit_inputs():
             return
-        missing=[]
         fraction=self.require_fraction()
         if fraction is None:return
-        for fx in (fraction,):
-            absent=[]
-            if not self.course.modalities[fx]: absent.append('localization (MR/CT)')
-            if not self.course.effective_dvh(fx) or not self.course.effective_dvh(fx).curves: absent.append('DVH curves (reload TXT)')
-            if not self.course.all_attachments(fx): absent.append('attachments (Snip Screen or Manage Attachments)')
-            if absent: missing.append(f'Fx {fx+1}: '+', '.join(absent))
-        if missing and not messagebox.askyesno('Missing report details','The following items are missing:\n\n'+'\n'.join(missing)+'\n\nExport without these items? Choose No to add them first.',default='no',parent=self):
-            return
+        from embrace_report_items import report_items,worksheet_available
+        if not report_items(self.course,fraction):
+            messagebox.showinfo('PDF report','Add attachments or load fraction data first.',parent=self);return
+        companion=worksheet_available(self.course)
         output=filedialog.asksaveasfilename(title='Export report and companion '+('PORTEC-4' if self.course.mode=='Cylinder' else 'EMBRACE')+' worksheet PDF',initialfile=('PORTEC4' if self.course.mode=='Cylinder' else 'EMBRACE2')+'_EQD2_Report.pdf',defaultextension='.pdf',filetypes=[('PDF report','*.pdf')])
         if not output:
             return
         worksheet=Path(output).with_name(Path(output).stem+('_PORTEC4_Worksheet.pdf' if self.course.mode=='Cylinder' else '_EMBRACE_Worksheet.pdf'))
-        if worksheet.exists() and not messagebox.askyesno('Replace worksheet PDF?',f'{worksheet.name} already exists. Replace it?',parent=self):
+        if companion and worksheet.exists() and not messagebox.askyesno('Replace worksheet PDF?',f'{worksheet.name} already exists. Replace it?',parent=self):
             return
         try:
             export_pdf(self.course,output,fraction=fraction)
-            export_pdf(self.course,worksheet,fraction=fraction,worksheet_only=True)
-            self.status_text.set(f'Exported {Path(output).name} and {worksheet.name}.')
+            if companion:export_pdf(self.course,worksheet,fraction=fraction,worksheet_only=True)
+            self.status_text.set(f'Exported {Path(output).name}'+(f' and {worksheet.name}.' if companion else '.'))
         except Exception as error:
             messagebox.showerror('PDF Export Error',str(error),parent=self)
 
@@ -1063,6 +1050,11 @@ def packaged_smoke_test(report_path):
         app.commit_inputs()
         assert app.course.values[0]['ctvhr_D90']==7.0
         assert len(app.notebook.tabs())==3
+        from embrace_report_items import report_items,WORKSHEET_ID
+        assert [item['id'] for item in report_items(app.course,0)]==[WORKSHEET_ID]
+        app.manage_attachments()
+        attachment_window=next(w for w in app.winfo_children() if isinstance(w,tk.Toplevel))
+        attachment_window.destroy()
         app.preview.refresh_document()
         assert app.preview.document is not None and app.preview.photo is not None
         app.preview.move(1)
@@ -1132,7 +1124,7 @@ def packaged_smoke_test(report_path):
         app.mode_var.set('GYN');app.change_mode();app.update()
         assert app.course.values==saved.values and app.course.count==saved.count
         assert app.prior_frame.winfo_ismapped()
-        Path(report_path).write_text(json.dumps({'status':'passed','checks':['GUI','footer visible at multiple window sizes','precision preservation','fixed headers','ESTRO dose/EQD2 row order','fraction controls','bundled Excel export','PDF export','four-plan comparison','comparison PDF','cylinder mode']}))
+        Path(report_path).write_text(json.dumps({'status':'passed','checks':['GUI','footer visible at multiple window sizes','precision preservation','fixed headers','ESTRO dose/EQD2 row order','fraction controls','bundled Excel export','PDF export','four-plan comparison','comparison PDF','cylinder mode','generated attachment list and preview']}))
     finally:
         app.destroy()
 

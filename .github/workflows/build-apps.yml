@@ -1,6 +1,7 @@
 name: Build desktop applications
 on:
   push:
+    branches: [main]
     paths:
       - 'Python/**'
       - 'Matlab/EQD2_with_tolerances_090126.xlsx'

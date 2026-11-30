@@ -302,6 +302,8 @@ class Course:
     dvhs: list = field(default_factory=lambda: [None]*5)
     current_fraction: int | None = None
     attachments: list = field(default_factory=lambda: [[] for _ in range(5)])
+    report_order: list = field(default_factory=lambda: [[] for _ in range(5)])
+    report_hidden: list = field(default_factory=lambda: [[] for _ in range(5)])
     dvh_sources: list = field(default_factory=lambda: [None]*5)
     rd_dates: list = field(default_factory=lambda: ['']*5)
     date_acknowledgments: list = field(default_factory=lambda: ['']*5)
@@ -358,7 +360,7 @@ class Course:
                 if date and date!=dvh.source_date]
 
     def all_attachments(self, fx):
-        legacy=[{'name':f'Screenshot {i+1}.png','kind':'image','data':data}
+        legacy=[{'id':f'legacy-screenshot-{i}','name':f'Screenshot {i+1}.png','kind':'image','data':data}
                 for i,data in enumerate(self.screenshot_images(fx))]
         return legacy+list(self.attachments[fx])
 
@@ -502,6 +504,7 @@ class Course:
                 self.dvhs[fx] = None
                 self.dvh_sources[fx] = None
                 self.attachments[fx] = []
+                self.report_order[fx] = [];self.report_hidden[fx] = []
                 self.rd_dates[fx] = self.date_acknowledgments[fx] = ""
                 self.screenshots[fx] = None
                 self.fx_dates[fx] = ''

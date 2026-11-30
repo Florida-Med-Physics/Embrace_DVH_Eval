@@ -6,6 +6,7 @@ from tkinter import ttk
 from PIL import ImageTk
 import pypdfium2 as pdfium
 from embrace_pdf import export_pdf
+from embrace_report_items import report_items
 from embrace_brand import brand_label
 from embrace_theme import BG, INK, FONT, TITLE_FONT
 
@@ -59,20 +60,15 @@ class PDFPreviewTab(tk.Frame):
         course=self.app.course
         fraction=course.current_fraction
         if fraction is None:self.status.set('Choose the current fraction to preview its report.');return
-        worksheet=False
-        if not any(v is not None for values in course.values[:course.count]+course.point_doses[:course.count] for v in values.values()):
-            self.status.set('Load a fraction TXT or enter worksheet doses to preview the PDF.');return
+        items=report_items(course,fraction)
+        if not items:
+            self.status.set('Add attachments or load fraction data to preview the PDF.');return
         try:
             with tempfile.TemporaryDirectory(prefix='embrace-preview-') as folder:
                 path=Path(folder)/'preview.pdf'
-                export_pdf(course,path,fraction=fraction,worksheet_only=worksheet)
+                export_pdf(course,path,fraction=fraction,worksheet_only=False)
                 self.document=pdfium.PdfDocument(path.read_bytes())
-            absent=[]
-            if not worksheet:
-                if not course.all_attachments(fraction):absent.append('attachments')
-                if not course.effective_dvh(fraction) or not course.effective_dvh(fraction).curves:absent.append('DVH curves')
-            detail='Course worksheet' if worksheet else f'Fx {fraction+1} report and course worksheet'
-            self.status.set(f'{detail} · {len(self.document)} page'+('s' if len(self.document)!=1 else '')+(' · Missing: '+', '.join(absent) if absent else ''))
+            self.status.set(f'Fx {fraction+1} · {len(items)} attachments · {len(self.document)} pages · Manage Attachments to change contents or order.')
             self.render_page()
         except Exception as error:
             self.clear();self.status.set(f'Preview unavailable: {error}')

@@ -8,7 +8,7 @@ from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, Spacer, PageBreak, KeepTogether, BaseDocTemplate, PageTemplate, Frame, NextPageTemplate
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, Spacer, PageBreak, KeepTogether, BaseDocTemplate, PageTemplate, Frame
 
 from embrace_core import STRUCTURES, eqd2, fmt, status
 from embrace_points import POINTS, REFERENCE_KEYS
@@ -52,6 +52,9 @@ def draw_letterhead(canvas):
 
 def export_pdf(course, output, fraction=0, worksheet_only=False):
     """Print the dashboard data in the EMBRACE worksheet's column order."""
+    if not worksheet_only:
+        from embrace_report_items import export_attachment_report
+        return export_attachment_report(course,output,fraction)
     output=Path(output)
     if not any(v is not None for values in course.values[:course.count]+course.point_doses[:course.count] for v in values.values()):
         raise ValueError('There are no brachytherapy fraction values to export.')
@@ -168,11 +171,6 @@ def export_pdf(course, output, fraction=0, worksheet_only=False):
                 if key and course.point_doses[fx].get(key)!=record['dose']:destination+=' (manually changed)'
                 rows.append([p(f'Fx {fx+1} / {course.point_source_dates[fx]}',small),p(record['group'] or 'Unavailable',small),p(record['name'],small),f'{record["dose"]:.6f}',p(destination,small)])
         story.append(style_table(Table(rows,colWidths=[90,90,90,70,212] if compact else [105,110,110,80,225],repeatRows=1,hAlign='LEFT')))
-    from embrace_dvh_report import appendix
-    front=[] if worksheet_only else appendix(course,fraction)
-    if front:
-        if isinstance(front[0],PageBreak): front.pop(0)
-        story=front+([NextPageTemplate('worksheet')] if compact else [])+[PageBreak()]+story
     timestamp=datetime.now().strftime('%Y-%m-%d %H:%M')
     def footer(canvas,doc):
         canvas.setFont('Helvetica',7)
@@ -186,16 +184,11 @@ def export_pdf(course, output, fraction=0, worksheet_only=False):
         if compact:
             doc=BaseDocTemplate(temp,title=course.title+' worksheet',author='EMBRACE EQD2')
             templates=[]
-            if front:
-                templates.append(PageTemplate(id='report',pagesize=(792,612),frames=[Frame(30,48,732,546,leftPadding=6,rightPadding=6,topPadding=6,bottomPadding=6)],onPage=footer))
             templates.append(PageTemplate(id='worksheet',pagesize=(612,792),frames=[Frame(30,48,552,726,leftPadding=0,rightPadding=0,topPadding=6,bottomPadding=6)],onPage=footer))
             doc.addPageTemplates(templates);doc.build(story)
         else:
             doc=SimpleDocTemplate(temp,pagesize=(792,612),leftMargin=30,rightMargin=30,topMargin=18,bottomMargin=48,title=course.title+' worksheet',author='EMBRACE EQD2')
             doc.build(story,onFirstPage=footer,onLaterPages=footer)
-        if not worksheet_only:
-            from embrace_documents import merge_report_attachments
-            merge_report_attachments(temp,course.all_attachments(fraction),course,fraction)
         os.replace(temp,output)
     finally:
         if os.path.exists(temp): os.unlink(temp)

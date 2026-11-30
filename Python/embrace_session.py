@@ -70,7 +70,7 @@ def validate(payload):
         for f in fields(c):
             value=getattr(c,f.name)
             if f.name in ('values','files','plans','explicit','modalities','dvhs','screenshots','attachments',
-                          'dvh_sources','fx_dates','fx_date_edited','ct_dates','rp_names','rp_dates','rd_dates',
+                          'report_order','report_hidden','dvh_sources','fx_dates','fx_date_edited','ct_dates','rp_names','rp_dates','rd_dates',
                           'date_acknowledgments','point_doses','point_records','point_source_dates',
                           'point_explicit','point_sources','relative_doses'):
                 if not isinstance(value,list) or len(value)!=5:raise ValueError('Invalid fraction data.')
@@ -91,6 +91,8 @@ def validate(payload):
         for source in c.dvh_sources+c.point_sources:
             if source is not None and (type(source) is not int or not 0<=source<5):raise ValueError('Invalid carry source.')
         for parsed in c.dvhs:validate_dvh(parsed)
+        for batch in c.report_order+c.report_hidden:
+            if not isinstance(batch,list) or any(not isinstance(v,str) for v in batch) or len(set(batch))!=len(batch):raise ValueError('Invalid report order.')
         for batch in c.attachments:
             if not isinstance(batch,list):raise ValueError('Invalid attachments.')
             for a in batch:
