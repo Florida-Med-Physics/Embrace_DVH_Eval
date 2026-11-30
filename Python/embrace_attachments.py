@@ -2,6 +2,7 @@
 import io
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from embrace_dialogs import show_dialog
 
 
 def choose_image(parent, accept):
@@ -34,7 +35,7 @@ def crop_image(data, box, display_size):
 def preview(parent,data,accept):
     from PIL import Image, ImageTk
     from pathlib import Path
-    dialog=tk.Toplevel(parent); dialog.title('Snip isodose image')
+    dialog=tk.Toplevel(parent); dialog.title('Snip isodose image');dialog.withdraw()
     image=Image.open(io.BytesIO(data)); image.thumbnail((950,600))
     photo=ImageTk.PhotoImage(image)
     ttk.Label(dialog,text='Drag to select just the isodose image. Confirm the patient and fraction before saving.').pack(padx=10,pady=8)
@@ -59,7 +60,7 @@ def preview(parent,data,accept):
             messagebox.showerror('Screenshot',str(error),parent=dialog)
     ttk.Button(dialog,text='Save Isodose.jpg and add to PDF',command=use).pack(side='right',padx=10,pady=10)
     ttk.Button(dialog,text='Cancel',command=dialog.destroy).pack(side='right',pady=10)
-    dialog.transient(parent);dialog.grab_set()
+    show_dialog(dialog,parent)
 
 
 def capture_monitor(parent,accept):
@@ -71,7 +72,7 @@ def capture_monitor(parent,accept):
     except Exception as error:
         messagebox.showerror('Screen capture',f'{error}\nYou can attach a saved screenshot instead.',parent=parent); return
     dialog=tk.Toplevel(parent); dialog.title('Snip Oncentra screen')
-    dialog.transient(parent); dialog.grab_set()
+    dialog.withdraw()
     ttk.Label(dialog,text='Choose the monitor showing Oncentra. After a 3-second delay, drag a rectangle to snip the image.').pack(padx=12,pady=12)
     selected=tk.StringVar(value='1')
     for i,monitor in enumerate(monitors,1):
@@ -92,3 +93,5 @@ def capture_monitor(parent,accept):
             if data: preview(parent,data,accept)
         parent.after(3000,take)
     ttk.Button(dialog,text='Capture selected monitor',command=start).pack(padx=12,pady=12)
+
+    show_dialog(dialog,parent)

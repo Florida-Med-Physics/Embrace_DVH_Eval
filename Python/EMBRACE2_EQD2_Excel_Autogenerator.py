@@ -798,7 +798,7 @@ class App(SessionUI,tk.Tk):
         if parsed is None:return
         context=f"Plan {fx+1}" if comparison else f"Fx {fx+1}"
         dialog=tk.Toplevel(self,bg=BG);dialog.title(f'{context}: Structure matches')
-        dialog.transient(self);dialog.grab_set()
+        dialog.withdraw()
         dialog.minsize(560,280)
         heading=tk.Frame(dialog,bg=BG)
         heading.pack(fill='x',padx=20,pady=(16,12))
@@ -903,15 +903,14 @@ class App(SessionUI,tk.Tk):
         canvas.configure(height=rows.winfo_reqheight()+2)
         dialog.update_idletasks()
         height=min(dialog.winfo_reqheight(),self.winfo_screenheight()-80)
-        x=max(0,min(self.winfo_rootx()+(self.winfo_width()-width)//2,self.winfo_screenwidth()-width))
-        y=max(30,min(self.winfo_rooty()+(self.winfo_height()-height)//2,self.winfo_screenheight()-height-40))
-        dialog.geometry(f'{width}x{height}+{x}+{y}')
+        from embrace_dialogs import show_dialog
+        show_dialog(dialog,self,width=width,height=height)
 
     def review_loaded_points(self,fx):
         if not self.commit_inputs():return
         if fx>=self.course.count or not self.course.point_records[fx]:return
         from embrace_points import POINTS
-        dialog=tk.Toplevel(self);dialog.title(f'Fx {fx+1}: review imported points');dialog.transient(self);dialog.grab_set()
+        dialog=tk.Toplevel(self);dialog.title(f'Fx {fx+1}: review imported points');dialog.withdraw()
         tk.Label(dialog,text='Matched doses are already filled. Assign any remaining points, or leave them unassigned.').grid(row=0,column=0,columnspan=4,padx=12,pady=8)
         choices={'Unassigned':None,**{label:key for key,label,_,_ in POINTS}}
         inverse={value:key for key,value in choices.items()};selections=[];match_boxes=[]
@@ -940,6 +939,8 @@ class App(SessionUI,tk.Tk):
             self.refresh();self.invalidate_preview();dialog.destroy()
         ttk.Button(dialog,text='Apply matches',command=apply).grid(row=len(records)+2,column=3,padx=8,pady=10)
         ttk.Button(dialog,text='Close',command=dialog.destroy).grid(row=len(records)+2,column=0,padx=8,pady=10)
+        from embrace_dialogs import show_dialog
+        show_dialog(dialog,self)
 
     def clear(self):
         if messagebox.askyesno('Clear Dashboard','Clear all brachytherapy values and reset prior RT?',default='no',parent=self):
@@ -956,10 +957,10 @@ class App(SessionUI,tk.Tk):
         name='EQD2_with_tolerances_090126.xlsx'
         template=next((p for p in (here/name,here.parent/'Matlab'/name,Path.cwd()/name) if p.exists()),None)
         if template is None:
-            template=filedialog.askopenfilename(title='Choose EQD2 template',filetypes=[('Excel workbook','*.xlsx')])
+            template=filedialog.askopenfilename(parent=self,title='Choose EQD2 template',filetypes=[('Excel workbook','*.xlsx')])
         if not template:
             return
-        output=filedialog.asksaveasfilename(title='Export Excel',initialfile=('PORTEC4' if self.course.mode=='Cylinder' else 'EMBRACE2')+'_Current_Display.xlsx',defaultextension='.xlsx',filetypes=[('Excel workbook','*.xlsx')])
+        output=filedialog.asksaveasfilename(parent=self,title='Export Excel',initialfile=('PORTEC4' if self.course.mode=='Cylinder' else 'EMBRACE2')+'_Current_Display.xlsx',defaultextension='.xlsx',filetypes=[('Excel workbook','*.xlsx')])
         if not output:
             return
         try:
@@ -1008,7 +1009,7 @@ class App(SessionUI,tk.Tk):
         if not report_items(self.course,fraction):
             messagebox.showinfo('PDF report','Add attachments or load fraction data first.',parent=self);return
         companion=worksheet_available(self.course)
-        output=filedialog.asksaveasfilename(title='Export report and companion '+('PORTEC-4' if self.course.mode=='Cylinder' else 'EMBRACE')+' worksheet PDF',initialfile=('PORTEC4' if self.course.mode=='Cylinder' else 'EMBRACE2')+'_EQD2_Report.pdf',defaultextension='.pdf',filetypes=[('PDF report','*.pdf')])
+        output=filedialog.asksaveasfilename(parent=self,title='Export report and companion '+('PORTEC-4' if self.course.mode=='Cylinder' else 'EMBRACE')+' worksheet PDF',initialfile=('PORTEC4' if self.course.mode=='Cylinder' else 'EMBRACE2')+'_EQD2_Report.pdf',defaultextension='.pdf',filetypes=[('PDF report','*.pdf')])
         if not output:
             return
         worksheet=Path(output).with_name(Path(output).stem+('_PORTEC4_Worksheet.pdf' if self.course.mode=='Cylinder' else '_EMBRACE_Worksheet.pdf'))

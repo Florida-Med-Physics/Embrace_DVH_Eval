@@ -127,7 +127,7 @@ class SessionUI:
     def prompt_fraction(self):
         if self.fraction_dialog is not None and self.fraction_dialog.winfo_exists():return
         dialog=self.fraction_dialog=tk.Toplevel(self,bg=BG)
-        dialog.title('Choose current fraction');dialog.transient(self);dialog.grab_set();dialog.resizable(False,False)
+        dialog.title('Choose current fraction');dialog.withdraw();dialog.resizable(False,False)
         tk.Label(dialog,text='Which fraction are you working on?',bg=BG,fg=INK,font=(FONT,12,'bold')).pack(padx=24,pady=(20,8))
         if self.course.current_fraction is not None:
             tk.Label(dialog,text=f'Last selected: Fx {self.course.current_fraction+1}',bg=BG,fg=MUTED).pack(pady=(0,8))
@@ -151,8 +151,8 @@ class SessionUI:
         ttk.Button(actions,text='Open session…',command=open_saved).pack(side='left')
         dialog.protocol('WM_DELETE_WINDOW',self.close_session)
         dialog.update_idletasks()
-        dialog.geometry(f'+{max(0,self.winfo_rootx()+(self.winfo_width()-dialog.winfo_reqwidth())//2)}+{max(30,self.winfo_rooty()+100)}')
-        combo.focus_set()
+        from embrace_dialogs import show_dialog
+        show_dialog(dialog,self,focus=combo)
 
     def require_fraction(self):
         if self.course.current_fraction is None:

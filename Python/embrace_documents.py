@@ -47,7 +47,7 @@ def manage_attachments(app):
     course=app.course
     course.attachments[fx]=[item for item in report_items(course,fx) if item['kind']!='generated'];course.screenshots[fx]=None
     items=[]
-    dialog=tk.Toplevel(app,bg=BG);dialog.title(f'Fx {fx+1}: Manage Attachments');dialog.transient(app)
+    dialog=tk.Toplevel(app,bg=BG);dialog.title(f'Fx {fx+1}: Manage Attachments');dialog.withdraw()
     dialog.geometry('900x660');dialog.minsize(640,440)
     tk.Label(dialog,text=f'Manage Attachments · Fx {fx+1}',bg=BG,fg=INK,font=(FONT,12,'bold'),anchor='w').pack(fill='x',padx=16,pady=(14,3))
     tk.Label(dialog,text='The PDF preview and report follow this list in order.',bg=BG,fg=MUTED,anchor='w').pack(fill='x',padx=16,pady=(0,4))
@@ -113,4 +113,6 @@ def manage_attachments(app):
     ttk.Button(footer,text='↓',width=3,command=lambda:move(1)).pack(side='left',padx=4)
     ttk.Button(footer,text='Restore generated reports',command=restore).pack(side='left',padx=4)
     ttk.Button(footer,text='Done',style='Primary.TButton',command=dialog.destroy).pack(side='right')
-    populate();dialog.grab_set()
+    populate()
+    from embrace_dialogs import show_dialog
+    show_dialog(dialog,app,width=900,height=660)
