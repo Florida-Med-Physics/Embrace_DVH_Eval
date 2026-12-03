@@ -5,6 +5,7 @@ import platform
 import plistlib
 import subprocess
 import sys
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,3 +47,18 @@ else:
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
         z.write(exe,exe.name)
 print('Ready:',archive)
+
+# Verify the actual download after extraction, outside the source/build tree.
+with tempfile.TemporaryDirectory(prefix='embrace-download-check-') as folder:
+    extracted=Path(folder)
+    if platform_name=='Darwin':
+        subprocess.run(['ditto','-x','-k',str(archive),str(extracted)],check=True)
+        downloaded=extracted/f'{NAME}.app'/'Contents/MacOS'/NAME
+    else:
+        with zipfile.ZipFile(archive) as z:z.extractall(extracted)
+        downloaded=extracted/f'{NAME}.exe'
+    downloaded_report=extracted/'download-smoke-test.json'
+    subprocess.run([str(downloaded),'--smoke-test',str(downloaded_report)],cwd=extracted,check=True,timeout=120)
+    if json.loads(downloaded_report.read_text()).get('status')!='passed':
+        raise RuntimeError('Extracted download failed validation')
+    print('Extracted download launch and smoke checks passed.')

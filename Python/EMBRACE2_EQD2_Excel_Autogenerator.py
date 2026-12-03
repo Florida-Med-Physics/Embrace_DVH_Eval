@@ -1029,9 +1029,19 @@ def packaged_smoke_test(report_path):
     """Exercise the frozen GUI and resource lookup without any patient data."""
     import json
     import tempfile
-    app=App(require_fraction=False)
+    app=App()
     try:
         app.update()
+        dialog=app.fraction_dialog
+        assert dialog is not None and dialog.winfo_viewable()
+        assert dialog.grab_current() is dialog
+        combo=next(w for w in dialog.winfo_children() if isinstance(w,ttk.Combobox))
+        combo.set('Fx 1');combo.event_generate('<<ComboboxSelected>>')
+        actions=next(w for w in dialog.winfo_children() if isinstance(w,tk.Frame))
+        proceed=next(w for w in actions.winfo_children() if isinstance(w,ttk.Button) and w.cget('text')=='Continue')
+        proceed.invoke();app.update()
+        assert app.course.current_fraction==0 and app.fraction_dialog is None
+        app.enforce_fraction=False
         assert app.course.count==4 and app.course.prescription_gy==7.0
         original_geometry=app.geometry()
         for width,height in ((700,600),(1020,680),(1200,800)):
@@ -1137,7 +1147,7 @@ def packaged_smoke_test(report_path):
         app.mode_var.set('GYN');app.change_mode();app.update()
         assert app.course.values==saved.values and app.course.count==saved.count
         assert app.prior_frame.winfo_ismapped()
-        Path(report_path).write_text(json.dumps({'status':'passed','checks':['GUI','footer visible at multiple window sizes','precision preservation','fixed headers','ESTRO dose/EQD2 row order','fraction controls','bundled Excel export','PDF export','four-plan comparison','comparison PDF','cylinder mode','generated attachment list and preview']}))
+        Path(report_path).write_text(json.dumps({'status':'passed','checks':['GUI','normal startup and required fraction dialog','footer visible at multiple window sizes','precision preservation','fixed headers','ESTRO dose/EQD2 row order','fraction controls','bundled Excel export','PDF export','four-plan comparison','comparison PDF','cylinder mode','generated attachment list and preview']}))
     finally:
         app.destroy()
 
