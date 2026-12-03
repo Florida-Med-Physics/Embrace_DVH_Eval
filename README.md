@@ -21,7 +21,7 @@ Requires Python 3.10+ with working Tkinter. For source-code execution, install P
 ## Workflow
 
 1. Choose the current fraction when the app starts or a session is reopened. Set the adjacent prescription dose and fraction controls (default: 7 Gy × 4 Fx; 3–5 fractions supported).
-2. Load each fraction's cumulative DVH TXT using its Upload button directly above ROI-match review. The button determines the fraction; ROI suffixes do not select it.
+2. Load each fraction's cumulative DVH TXT using its Upload button in the dark strip above its Fx column. The button determines the fraction; ROI suffixes do not select it.
 3. Each import fills that fraction and later fractions not explicitly loaded. Explicit later imports are protected. Manual edits affect only the edited cell and do not protect the fraction from subsequent carry-forward.
 4. Edit blue physical-dose cells and prior RT values. Structure names are neutral and volumes are read-only. Press Enter or leave the cell to calculate. Prior RT defaults to 1.8 Gy × 25 fractions.
 5. Export the current course. The app finds `EQD2_with_tolerances_090126.xlsx` beside the script or in `Matlab`, or prompts for a template. It updates every sheet whose name contains `FX1-4`.

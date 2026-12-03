@@ -23,13 +23,26 @@ class MetricTable(tk.Frame):
     def __init__(self, parent, app, title, definitions, target):
         super().__init__(parent,bg=FRAME)
         self.app = app
-        tk.Label(self,text=title,bg=FRAME,fg='white',font=(FONT,TEXT_SIZE,'bold'),anchor='nw',pady=0,borderwidth=0).pack(fill='x',pady=0)
+        toolbar=tk.Frame(self,bg=FRAME)
+        toolbar.pack(fill='x')
+        self.upload_grid=tk.Frame(toolbar,bg=FRAME)
+        self.upload_grid.pack(side='left',fill='x',expand=True)
+        self.title_label=tk.Label(self.upload_grid,text=title,bg=FRAME,fg='white',font=(FONT,TEXT_SIZE,'bold'),anchor='w',justify='left',width=1,pady=0,borderwidth=0)
+        self.title_label.grid(row=0,column=0,sticky='nsew')
+        for fx in range(5):
+            button=ttk.Button(self.upload_grid,text=f'Upload Fx{fx+1} DVH.txt',width=1,style='File.Load.TButton',command=lambda i=fx:app.load(i))
+            button.grid(row=0,column=fx+1,sticky='nsew',padx=3,pady=(2,4))
+            app.buttons.append(button)
+        info=tk.Label(self.upload_grid,text='ⓘ',bg=FRAME,fg='white',anchor='w',cursor='hand2')
+        info.grid(row=0,column=6,sticky='w',padx=5)
+        app.bind_upload_help(info,'DVH File','Go to DVH. Select Absolute Dose and Absolute Volume. Dump to file. Upload DVH txt here.')
         self.header = tk.Frame(self,bg=HEADER)
         self.header.pack(fill='x')
         outer = tk.Frame(self,bg='white')
         outer.pack(fill='both',expand=True)
         self.canvas = tk.Canvas(outer,bg='white',highlightthickness=0,yscrollincrement=22)
         self.scroll = ttk.Scrollbar(outer,orient='vertical',command=self.canvas.yview)
+        tk.Frame(toolbar,bg=FRAME,width=self.scroll.winfo_reqwidth()).pack(side='right',fill='y')
         self.canvas.configure(yscrollcommand=self.scroll.set)
         self.scroll.pack(side='right',fill='y')
         self.canvas.pack(side='left',fill='both',expand=True)
@@ -83,15 +96,7 @@ class MetricTable(tk.Frame):
             app.worksheet_dvh_labels.append(label)
             app.file_labels.append(label)
         for col in (6,7,8):self.cell(self.grid_frame,3,col,'',BG)
-        upload_label=self.cell(self.grid_frame,4,0,'DVH File ⓘ',BG)
-        upload_label.configure(anchor='e',justify='right',padx=10)
-        app.bind_upload_help(upload_label,'DVH File','Go to DVH. Select Absolute Dose and Absolute Volume. Dump to file. Upload DVH txt here.')
-        for fx in range(5):
-            button=ttk.Button(self.grid_frame,text=f'Upload Fx{fx+1} DVH.txt',width=1,style='File.Load.TButton',command=lambda i=fx:app.load(i))
-            button.grid(row=4,column=fx+1,sticky='nsew',padx=(0,1),pady=(0,1))
-            app.buttons.append(button)
-        for col in (6,7,8):self.cell(self.grid_frame,4,col,'',BG)
-        row=5
+        row=4
         def point_section(title,bg=HEADER):
             nonlocal row
             heading=self.cell(self.grid_frame,row,0,title,bg,True)
@@ -207,9 +212,10 @@ class MetricTable(tk.Frame):
         if self.cylinder: proportions=[185,118,118,118,118,118,115,0,0]
         widths=[int(event.width*w/sum(proportions)) for w in proportions]
         widths[0]+=event.width-sum(widths)
-        for grid in (self.head_grid,self.grid_frame,self.app.fraction_grid):
+        for grid in (self.head_grid,self.grid_frame,self.upload_grid,self.app.fraction_grid):
             for col,width in enumerate(widths):
                 grid.columnconfigure(col,minsize=width,weight=0)
+        self.title_label.configure(wraplength=max(40,widths[0]-8))
         # Wrap controls at the shared text size rather than shrinking their fonts.
         button_font=tkfont.Font(self,font=(FONT,TEXT_SIZE,'bold'))
         def wrap(text,width):
@@ -1083,8 +1089,8 @@ def packaged_smoke_test(report_path):
         assert app.preview.page_index==min(1,len(app.preview.document)-1)
         assert all(label.winfo_ismapped() for label in app.file_labels)
         for button,review in zip(app.buttons,app.structure_review_buttons):
-            assert button.master==review.master
-            assert int(button.grid_info()['row'])==4
+            assert button.master==app.tables[0].upload_grid
+            assert int(button.grid_info()['column'])==app.buttons.index(button)+1
             assert not review.winfo_ismapped()  # No imported structures yet.
         assert len(app.tables)==1
         for widgets in (app.buttons,app.file_labels,app.dicom_buttons,app.source_dates,app.rp_date_labels,app.ct_date_labels):
@@ -1131,7 +1137,8 @@ def packaged_smoke_test(report_path):
             match_source.write_text(sample.read_text()+'ROI: Custom_Target\n1 0 20\n2 7 18\n3 14 0\n')
             original_course=deepcopy(app.course)
             app.course.load(0,match_source);app.refresh()
-            assert int(app.buttons[0].grid_info()['row'])+1==int(app.structure_review_buttons[0].grid_info()['row'])
+            assert app.buttons[0].winfo_rooty()<app.tables[0].headings[1].winfo_rooty()
+            assert abs(app.buttons[0].winfo_rootx()-app.tables[0].headings[1].winfo_rootx())<=3
             app.review_structure_matches(0);app.update()
             dialog=next(w for w in app.winfo_children() if isinstance(w,tk.Toplevel))
             def children(widget):
