@@ -352,9 +352,10 @@ class Course:
         # Compare imported source dates, never the editable treatment date.
         dvh=self.effective_dvh(fx)
         if dvh is None or not dvh.source_date:return []
-        rd_date=self.rd_dates[fx] or (self.point_source_dates[fx] if self.point_records[fx] else '')
         source=self.point_sources[fx]
-        rd_label=f'RD point source date (Fx {source+1})' if not self.rd_dates[fx] and source is not None and source!=fx else 'RD date'
+        carried=source is not None and source!=fx
+        rd_date=self.rd_dates[fx] or (self.point_source_dates[fx] if self.point_records[fx] and not carried else '')
+        rd_label='RD date'
         return [f'{label}: {date} (DVH: {dvh.source_date})'
                 for label,date in (('RP date',self.rp_dates[fx]),(rd_label,rd_date))
                 if date and date!=dvh.source_date]

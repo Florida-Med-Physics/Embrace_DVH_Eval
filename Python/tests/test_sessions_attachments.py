@@ -146,6 +146,9 @@ class ImportAndSettingsTests(unittest.TestCase):
                 self.assertTrue(App.confirm_source_dates(object(),c,0));self.assertEqual(prompt.call_count,1)
                 self.assertTrue(App.confirm_source_dates(object(),c,0));self.assertEqual(prompt.call_count,1)
             c.set_points(0,[{'group':'QA','name':'A_L','target':'point_a_left','dose':4.5}],'2000-01-01')
+            self.assertFalse(any('RD' in item for item in c.date_mismatches(1)))
+            self.assertTrue(any('RD' in item for item in c.date_mismatches(0)))
+            c.rd_dates[1]='2000-01-01'
             self.assertTrue(any('RD' in item for item in c.date_mismatches(1)))
 
     def test_patient_names_accept_dicom_separators(self):

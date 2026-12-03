@@ -1,6 +1,3 @@
-Official UF Health Proton Therapy Institute logo
+# Institutional branding
 
-Source: https://www.floridaproton.org/themes/custom/fpt_bootstrap_sass/images/fpt-logo.svg
-Retrieved 2026-11-30 from https://www.floridaproton.org/.
-PNG is a rasterized copy of the original SVG for Tk and PDF rendering.
-Institutional branding remains the property of its owner.
+UF Health Jacksonville logo: the official desktop masthead SVG from https://ufhealthjax.org/ (retrieved December 3, 2026). The original orange-and-white artwork is rendered on a dark background in the app and report letterhead. The PNG is a raster rendering of the supplied SVG, with no changes to its lettering or proportions.

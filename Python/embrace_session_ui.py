@@ -51,24 +51,15 @@ class SessionUI:
             identity=simpledialog.askstring('Patient session','Patient ID for this session:',parent=self)
             if not identity or not identity.strip():return False
             self.course.patient_id=identity.strip();self.refresh()
-        root=shared_folder() or self.configure_patient_folder()
-        if root is None:return False
-        if not root.is_dir():
-            if not messagebox.askyesno('Shared patient folder',f'The patient folder is unavailable:\n{root}\n\nSelect a different folder?',parent=self):return False
-            root=self.configure_patient_folder()
-            if root is None:return False
         name=patient_filename(self.course)
-        directory=root/name.removesuffix('_EMBRACE.session.json')
-        try:directory.mkdir(exist_ok=True)
-        except OSError as error:messagebox.showerror('Save session',str(error),parent=self);return False
-        path=directory/name
-        if save_as:
-            selected=filedialog.asksaveasfilename(parent=self,title='Save another session in the patient folder',initialdir=str(directory),initialfile=name,defaultextension='.session.json',filetypes=[('EMBRACE session','*.session.json')])
+        if self.session_path and not save_as:
+            path=Path(self.session_path)
+        else:
+            initial=Path(self.session_path).parent if self.session_path else shared_folder()
+            selected=filedialog.askdirectory(parent=self,title='Select this patient’s session folder',
+                initialdir=str(initial) if initial and initial.is_dir() else None,mustexist=True)
             if not selected:return False
-            path=Path(selected)
-            if not path.resolve().is_relative_to(root.resolve()):
-                messagebox.showerror('Save session','Save sessions inside the configured shared patient folder.',parent=self);return False
-        elif self.session_path and Path(self.session_path).resolve().is_relative_to(directory.resolve()):path=Path(self.session_path)
+            path=Path(selected)/name
         if path.exists() and str(path)!=self.session_path:
             if not messagebox.askyesno('Existing patient session','A saved session already exists for this patient. Replace it with the current session?',default='no',parent=self):return False
         try:
@@ -88,7 +79,7 @@ class SessionUI:
         return self.save_current_session() if answer else answer is False
 
     def open_session(self):
-        path=filedialog.askopenfilename(parent=self,title='Open patient session',initialdir=str(shared_folder()) if shared_folder() else None,filetypes=[('EMBRACE session','*.session.json'),('JSON','*.json')])
+        path=filedialog.askopenfilename(parent=self,title='Open patient session',initialdir=str(Path(self.session_path).parent) if self.session_path else (str(shared_folder()) if shared_folder() else None),filetypes=[('EMBRACE session','*.session.json'),('JSON','*.json')])
         if not path:return False
         try:payload=load_session(path)
         except Exception as error:messagebox.showerror('Open session',str(error),parent=self);return False

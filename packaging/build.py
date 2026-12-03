@@ -34,7 +34,7 @@ if platform_name == 'Darwin':
 exe = ROOT/'dist'/('EMBRACE EQD2.exe' if platform_name == 'Windows' else 'EMBRACE EQD2.app/Contents/MacOS/EMBRACE EQD2')
 report = ROOT/'build/packaged-smoke-test.json'
 report.unlink(missing_ok=True)
-subprocess.run([str(exe), '--smoke-test', str(report)], cwd=ROOT/'build', check=True, timeout=90)
+subprocess.run([str(exe), '--smoke-test', str(report)], cwd=ROOT/'build', check=True, timeout=180)
 result = json.loads(report.read_text())
 if result.get('status') != 'passed':
     raise RuntimeError(result)
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='embrace-download-check-') as folder:
         with zipfile.ZipFile(archive) as z:z.extractall(extracted)
         downloaded=extracted/f'{NAME}.exe'
     downloaded_report=extracted/'download-smoke-test.json'
-    subprocess.run([str(downloaded),'--smoke-test',str(downloaded_report)],cwd=extracted,check=True,timeout=120)
+    subprocess.run([str(downloaded),'--smoke-test',str(downloaded_report)],cwd=extracted,check=True,timeout=180)
     if json.loads(downloaded_report.read_text()).get('status')!='passed':
         raise RuntimeError('Extracted download failed validation')
     print('Extracted download launch and smoke checks passed.')

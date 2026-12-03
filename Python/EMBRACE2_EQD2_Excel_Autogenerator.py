@@ -81,8 +81,17 @@ class MetricTable(tk.Frame):
             label=self.cell(self.grid_frame,3,fx+1,'—',SURFACE)
             label.configure(justify='center',wraplength=110)
             app.worksheet_dvh_labels.append(label)
+            app.file_labels.append(label)
         for col in (6,7,8):self.cell(self.grid_frame,3,col,'',BG)
-        row=4
+        upload_label=self.cell(self.grid_frame,4,0,'DVH File ⓘ',BG)
+        upload_label.configure(anchor='e',justify='right',padx=10)
+        app.bind_upload_help(upload_label,'DVH File','Go to DVH. Select Absolute Dose and Absolute Volume. Dump to file. Upload DVH txt here.')
+        for fx in range(5):
+            button=ttk.Button(self.grid_frame,text=f'Upload Fx{fx+1} DVH.txt',width=1,style='File.Load.TButton',command=lambda i=fx:app.load(i))
+            button.grid(row=4,column=fx+1,sticky='nsew',padx=(0,1),pady=(0,1))
+            app.buttons.append(button)
+        for col in (6,7,8):self.cell(self.grid_frame,4,col,'',BG)
+        row=5
         def point_section(title,bg=HEADER):
             nonlocal row
             heading=self.cell(self.grid_frame,row,0,title,bg,True)
@@ -213,7 +222,7 @@ class MetricTable(tk.Frame):
             return '\n'.join(lines+[line])
         for fx in range(5):
             available=max(40,widths[fx+1]-14)
-            for button,text in ((self.app.buttons[fx],f'Load Fx{fx+1} DVH.txt'),
+            for button,text in ((self.app.buttons[fx],f'Upload Fx{fx+1} DVH.txt'),
                                 (self.app.dicom_buttons[fx],f'Load Fx{fx+1} DCMs')):
                 button.configure(text=wrap(text,available))
             self.app.structure_review_buttons[fx].configure(text=f'Review Fx{fx+1}\nROI matches')
@@ -300,7 +309,7 @@ class App(SessionUI,tk.Tk):
             else:self.course.select_fraction(0);self.refresh()
 
     def invalidate_preview(self):
-        if hasattr(self,"preview") and self.notebook.select()==str(self.preview):
+        if hasattr(self,"preview"):
             if getattr(self,"preview_job",None):self.after_cancel(self.preview_job)
             def refresh():
                 self.preview_job=None
@@ -371,42 +380,33 @@ class App(SessionUI,tk.Tk):
         tk.Frame(cards,bg=FRAME).grid(row=0,column=6,columnspan=3,rowspan=8,sticky='nsew')
         self.fraction_grid=cards
         cards.pack(fill='x',padx=12,pady=0)
-        self.buttons=[];self.file_labels=[];self.dvh_date_labels=[];self.source_dates=[];self.rp_date_labels=[];self.dicom_buttons=[];self.ct_date_labels=[];self.point_review_buttons=[];self.point_carry_labels=[];self.structure_review_buttons=[];self.structure_carry_labels=[]
+        self.buttons=[];self.file_labels=[];self.source_dates=[];self.rp_date_labels=[];self.dicom_buttons=[];self.ct_date_labels=[];self.point_review_buttons=[];self.point_carry_labels=[];self.structure_review_buttons=[];self.structure_carry_labels=[]
         self.fraction_titles=[]
         self.worksheet_dvh_labels=[];self.worksheet_ct_labels=[]
         self.modality_vars=[];self.modality_boxes=[];self.fx_date_vars=[];self.fx_date_entries=[];self.fx_date_displayed=[]
         # All fractions share one grid: wrapped names expand the same row
         # across every fraction, instead of shifting individual card contents.
-        row_labels=('Fraction','DVH File ⓘ','DVH Name','DVH Date','Plan DICOM ⓘ','RP Name','RP Date','CT Date')
+        row_labels=('Fraction','Plan DICOM ⓘ','RP Name','RP Date','CT Date')
         for row,text in enumerate(row_labels):
             label=MetricTable.cell(cards,row,0,text,HEADER if row==0 else BG,row==0)
             label.configure(font=(FONT,TEXT_SIZE,'bold') if row==0 else (FONT,TEXT_SIZE),anchor='e',justify='right',padx=10,pady=0)
             if row==1:
-                self.bind_upload_help(label,'DVH File','Go to DVH. Select Absolute Dose and Absolute Volume. Dump to file. Upload DVH txt here.')
-            elif row==4:
                 self.bind_upload_help(label,'Plan DICOM','Select RP, RD, and/or CT files.')
         for fx in range(5):
             col=fx+1
             title=MetricTable.cell(cards,0,col,f'Fx {fx+1}',HEADER,True)
             title.configure(font=(FONT,TEXT_SIZE,'bold'),pady=0)
             self.fraction_titles.append(title)
-            button=ttk.Button(cards,text=f'Load Fx{fx+1} DVH.txt',width=1,style='File.Load.TButton',command=lambda i=fx:self.load(i))
-            button.grid(row=1,column=col,sticky='nsew',padx=(0,1),pady=(0,1))
-            self.buttons.append(button)
-            name=MetricTable.cell(cards,2,col,'—',SURFACE)
-            self.file_labels.append(name)
-            dvh_date=MetricTable.cell(cards,3,col,'—',SURFACE)
-            self.dvh_date_labels.append(dvh_date)
             dicom=ttk.Button(cards,text=f'Load Fx{fx+1} DCMs',width=1,style='File.Load.TButton',command=lambda i=fx:self.load_dicoms(i))
-            dicom.grid(row=4,column=col,sticky='nsew',padx=(0,1),pady=(0,1))
+            dicom.grid(row=1,column=col,sticky='nsew',padx=(0,1),pady=(0,1))
             self.dicom_buttons.append(dicom)
-            source=MetricTable.cell(cards,5,col,'—',SURFACE)
+            source=MetricTable.cell(cards,2,col,'—',SURFACE)
             self.source_dates.append(source)
-            rp_date=MetricTable.cell(cards,6,col,'—',SURFACE)
+            rp_date=MetricTable.cell(cards,3,col,'—',SURFACE)
             self.rp_date_labels.append(rp_date)
-            ct=MetricTable.cell(cards,7,col,'—',SURFACE)
+            ct=MetricTable.cell(cards,4,col,'—',SURFACE)
             self.ct_date_labels.append(ct)
-            for label in (name,dvh_date,source,rp_date,ct):
+            for label in (source,rp_date,ct):
                 label.configure(font=(FONT,TEXT_SIZE),anchor='center',justify='center',padx=5,pady=0)
                 label.bind('<Configure>',lambda e:e.widget.configure(wraplength=max(40,e.width-8)))
         attachments=tk.Frame(controls,bg=BG,padx=0,pady=0)
@@ -597,7 +597,6 @@ class App(SessionUI,tk.Tk):
         for fx,label in enumerate(self.file_labels):
             date=c.dvhs[fx].source_date if c.dvhs[fx] else ''
             text=c.files[fx] or '—'
-            self.dvh_date_labels[fx].configure(text=(date or '—') if fx<c.count else '—',bg=SURFACE if fx<c.count else INACTIVE,fg=INK if fx<c.count else MUTED)
             label.configure(text=text if fx<c.count else '—',height=0 if c.files[fx] and fx<c.count else 1,bg=SURFACE if fx<c.count else INACTIVE,fg=INK if fx<c.count else MUTED)
             self.worksheet_dvh_labels[fx].configure(text=label.cget('text'),
                 bg=label.cget('bg'),fg=label.cget('fg'))
@@ -1083,11 +1082,11 @@ def packaged_smoke_test(report_path):
         app.preview.move(1)
         assert app.preview.page_index==min(1,len(app.preview.document)-1)
         assert all(label.winfo_ismapped() for label in app.file_labels)
-        for button,label in zip(app.buttons,app.file_labels):
-            assert button.master==label.master
-            assert button.winfo_rooty()<label.winfo_rooty()
+        for button,review in zip(app.buttons,app.structure_review_buttons):
+            assert button.master==review.master
+            assert int(button.grid_info()['row'])+1==int(review.grid_info()['row'])
         assert len(app.tables)==1
-        for widgets in (app.buttons,app.file_labels,app.dvh_date_labels,app.dicom_buttons,app.source_dates,app.rp_date_labels,app.ct_date_labels):
+        for widgets in (app.buttons,app.file_labels,app.dicom_buttons,app.source_dates,app.rp_date_labels,app.ct_date_labels):
             assert len({(w.winfo_rooty(),w.winfo_height()) for w in widgets})==1
         assert all(w.winfo_ismapped() for w in app.volumes.values())
         for key,total in app.totals.items():
@@ -1126,6 +1125,29 @@ def packaged_smoke_test(report_path):
             assert pdf.read_bytes().startswith(b'%PDF-')
             sample=Path(folder)/'synthetic.txt'
             sample.write_text('Patient: Synthetic QA\nPatient Id: TEST-001\nPlan: QA\nAbsolute Dose - [Gy]\nCumulative mode\nROI: CTV_HR\n1 0 10\n2 5 9\n3 10 0\n')
+            # Exercise the actual match dialog, including hidden-preview refresh.
+            match_source=Path(folder)/'match-review.txt'
+            match_source.write_text(sample.read_text()+'ROI: Custom_Target\n1 0 20\n2 7 18\n3 14 0\n')
+            original_course=deepcopy(app.course)
+            app.course.load(0,match_source);app.refresh()
+            app.review_structure_matches(0);app.update()
+            dialog=next(w for w in app.winfo_children() if isinstance(w,tk.Toplevel))
+            def children(widget):
+                for child in widget.winfo_children():
+                    yield child
+                    yield from children(child)
+            boxes=[w for w in children(dialog) if isinstance(w,ttk.Combobox)]
+            boxes[0].set('Unassigned');boxes[1].set('CTV_HR')
+            next(w for w in children(dialog) if isinstance(w,ttk.Button) and w.cget('text')=='Apply matches').invoke()
+            app.update()
+            assert app.course.values[0]['ctvhr_D90']==7.0
+            assert app.course.values[1]['ctvhr_D90']==7.0
+            assert app.inputs['ctvhr_D90',0][0].get()=='7.0'
+            preview_text=''
+            for page in app.preview.document:
+                textpage=page.get_textpage();preview_text+=textpage.get_text_range();textpage.close();page.close()
+            assert 'Custom_Target' in preview_text
+            app.course=original_course;app.refresh()
             for slot in range(4):
                 app.comparison.model.load(slot,sample,app.course)
             app.comparison.count.set('3 Fx')

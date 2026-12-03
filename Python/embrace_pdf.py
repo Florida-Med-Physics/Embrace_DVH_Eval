@@ -38,7 +38,10 @@ def draw_letterhead(canvas):
     canvas.saveState()
     canvas.setFillColor(UF_BLUE)
     from embrace_brand import LOGO
-    canvas.drawImage(str(LOGO),42,748,width=140,height=36,preserveAspectRatio=True,mask='auto')
+    canvas.setFillColor(colors.HexColor('#202326'))
+    canvas.rect(42,748,184,36,fill=1,stroke=0)
+    canvas.drawImage(str(LOGO),47,753,width=174,height=26,preserveAspectRatio=True,mask='auto')
+    canvas.setFillColor(UF_BLUE)
     canvas.setFont('Helvetica',9)
     canvas.drawRightString(570,758,'EMBRACE-II / EQD2')
     canvas.setStrokeColor(UF_BLUE)

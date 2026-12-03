@@ -21,7 +21,7 @@ Requires Python 3.10+ with working Tkinter. For source-code execution, install P
 ## Workflow
 
 1. Choose the current fraction when the app starts or a session is reopened. Set the adjacent prescription dose and fraction controls (default: 7 Gy × 4 Fx; 3–5 fractions supported).
-2. Load each fraction's cumulative DVH TXT using its Load button. The button determines the fraction; ROI suffixes do not select it.
+2. Load each fraction's cumulative DVH TXT using its Upload button directly above ROI-match review. The button determines the fraction; ROI suffixes do not select it.
 3. Each import fills that fraction and later fractions not explicitly loaded. Explicit later imports are protected. Manual edits affect only the edited cell and do not protect the fraction from subsequent carry-forward.
 4. Edit blue physical-dose cells and prior RT values. Structure names are neutral and volumes are read-only. Press Enter or leave the cell to calculate. Prior RT defaults to 1.8 Gy × 25 fractions.
 5. Export the current course. The app finds `EQD2_with_tolerances_090126.xlsx` beside the script or in `Matlab`, or prompts for a template. It updates every sheet whose name contains `FX1-4`.
@@ -32,11 +32,11 @@ Green totals meet the planning goal / soft constraint. Yellow totals miss that g
 
 Use **File → Save session** to save imports, structure and point matches, edited values and dates, comparison plans, current fraction, and attachments together. **File → Open session** resumes the saved case; choose the current fraction again before continuing. Imported DVH text and parsed DICOM point/date information are embedded, so a session can be reloaded on another computer without finding each TXT or DICOM again.
 
-On Windows the shared patient-folder default is `D:\OTP_DATA\Physics BT\Patient Treatment\`. **File → Shared patient folder** lets you select a different location, remembered on that workstation. On macOS, select the mounted shared folder. Saves go into a patient-ID subfolder, using a patient-specific `.session.json` filename. An unavailable share is reported instead of silently saving elsewhere. Administrators can override the folder with `EMBRACE_PATIENT_FOLDER`.
+On Windows the shared patient-folder default is `D:\OTP_DATA\Physics BT\Patient Treatment\`. **File → Shared patient folder** lets you select a different location, remembered on that workstation. On macOS, select the mounted shared folder. The first save prompts you to choose the patient folder and writes the patient-specific `.session.json` directly there. Later saves reuse that exact file path, including after reopening a session. **Save session as…** lets you choose another patient folder. Administrators can override the folder with `EMBRACE_PATIENT_FOLDER`.
 
 **Manage Attachments** is available on the Course Dashboard and PDF Preview. The list automatically includes captured isodose images, the generated DVH, and the EQD2 worksheet when available. Add PDFs, images, or Word documents, and reorder or remove any item. The PDF preview and exported report follow exactly this list. Removed generated reports can be restored; worksheet-only export remains separate. Word conversion uses a locally installed Microsoft Word or LibreOffice; sessions retain both the original Word file and its converted PDF. PDF/image attachments need no additional software. Screenshots can still be captured directly with **Snip Screen**.
 
-Structure-match changes update the worksheet, carried DVH curves, and subsequent PDF previews. Plan Comparison also has a structure-match review for each imported plan. Imported point doses carry forward to later fractions without their own points, and replacing a DVH preserves points, DICOM dates, and attachments. Cylinder mode includes reference points in its worksheet and exports.
+Structure-match changes update the worksheet, carried DVH curves, and the generated PDF preview immediately. Plan Comparison also has a structure-match review for each imported plan. Imported point doses carry forward to later fractions without their own points, and replacing a DVH preserves points, DICOM dates, and attachments. Cylinder mode includes reference points in its worksheet and exports.
 
 When RP or RD dates differ from the imported DVH source date, the app asks for confirmation and keeps a visible warning. This comparison uses source dates, including carried DVHs, rather than the editable treatment date. Existing patient and RP/RD identity checks remain enforced.
 
@@ -108,3 +108,5 @@ PDFs use a provisional text-based UFHPTI header, the supplied MATLAB application
 Both tabs provide prescription dose and fraction controls. Absolute Gy/cGy DVH doses retain their actual values when the prescription changes. Relative dose (%) is converted using the selected Gy/Fx prescription and updates when that prescription changes. Blue dose cells accept either Gy or an explicit percentage such as `90%`; entering Gy replaces the relative link. The prescription EQD2 summary is distinct from structure-specific DVH totals.
 
 The importer supports explicitly labeled Gy, cGy, or % dose axes and cc or % volume axes, with either dose/volume or index/dose/volume columns. Relative volumes require the total structure volume in cc. Thin black gridlines surround every table cell, including calculated white cells.
+
+Date warnings exclude inherited point dates when points are carried from another fraction; directly imported RP/RD dates are still checked against the DVH.
