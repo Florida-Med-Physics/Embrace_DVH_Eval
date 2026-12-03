@@ -9,6 +9,14 @@ on:
       - '.github/workflows/build-apps.yml'
   workflow_dispatch:
     inputs:
+      macos_runner:
+        description: Mac ARM64 runner (alternate pool if the default is queued)
+        required: true
+        default: macos-26
+        type: choice
+        options:
+          - macos-26
+          - macos-15
       release_tag:
         description: Existing draft release to receive tested executables
         required: false
@@ -28,7 +36,7 @@ jobs:
             label: Windows-x64
           - os: macos-26
             label: macOS-arm64
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.label == 'macOS-arm64' && inputs.macos_runner || matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
