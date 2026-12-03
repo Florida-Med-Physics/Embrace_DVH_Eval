@@ -47,10 +47,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
-          gh release upload "$RELEASE_TAG" dist/EMBRACE-EQD2-*.zip --clobber
+          release_is_draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
+          if [ "$release_is_draft" = true ]; then
+            gh release upload "$RELEASE_TAG" dist/EMBRACE-EQD2-*.zip --clobber
+          else
+            echo "::notice::Release $RELEASE_TAG is already published. Rebuilt downloads are available in this run's artifacts."
+          fi
       - name: Upload standalone application
-        if: github.event_name != 'workflow_dispatch' || inputs.release_tag == ''
         uses: actions/upload-artifact@v7
         with:
           name: EMBRACE-EQD2-${{ matrix.label }}
