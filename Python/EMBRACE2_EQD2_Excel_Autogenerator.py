@@ -1084,7 +1084,8 @@ def packaged_smoke_test(report_path):
         assert all(label.winfo_ismapped() for label in app.file_labels)
         for button,review in zip(app.buttons,app.structure_review_buttons):
             assert button.master==review.master
-            assert int(button.grid_info()['row'])+1==int(review.grid_info()['row'])
+            assert int(button.grid_info()['row'])==4
+            assert not review.winfo_ismapped()  # No imported structures yet.
         assert len(app.tables)==1
         for widgets in (app.buttons,app.file_labels,app.dicom_buttons,app.source_dates,app.rp_date_labels,app.ct_date_labels):
             assert len({(w.winfo_rooty(),w.winfo_height()) for w in widgets})==1
@@ -1130,6 +1131,7 @@ def packaged_smoke_test(report_path):
             match_source.write_text(sample.read_text()+'ROI: Custom_Target\n1 0 20\n2 7 18\n3 14 0\n')
             original_course=deepcopy(app.course)
             app.course.load(0,match_source);app.refresh()
+            assert int(app.buttons[0].grid_info()['row'])+1==int(app.structure_review_buttons[0].grid_info()['row'])
             app.review_structure_matches(0);app.update()
             dialog=next(w for w in app.winfo_children() if isinstance(w,tk.Toplevel))
             def children(widget):
